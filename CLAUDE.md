@@ -30,7 +30,8 @@ Build one version at a time. Each one must work end to end before the next start
 - Neon branches: `main` = production (Vercel), `dev` = local (`DATABASE_URL` in `.env.local`), `test` = tests (`DATABASE_URL_TEST` in `.env.local`).
 - Next.js 16 + Tailwind 4 scaffolded (create-next-app defaults). V1 design decisions are settled in `docs/decisions.md`; step-by-step plan in `docs/v1-plan.md`.
 - V1 step 1 (foundations) done: `.env.example`, `lib/env.ts`, shadcn/ui, Atkinson Hyperlegible Next, Vitest + test-DB guard.
-- Next step: V1 step 2, DB + auth (Better Auth).
+- V1 step 2 (DB + auth) done: Better Auth tables migrated to dev + test branches, sign-up/in/out via Server Actions, `proxy.ts` optimistic redirect, `lib/access.ts`.
+- Next step: V1 step 3, schema + seed.
 
 ## Stack
 
@@ -134,6 +135,7 @@ Tables: Better Auth tables (`user` gets a `timezone` IANA field, plus `isAnonymo
 9. **Drug information is shown exactly as Health Canada publishes it**, with the source and retrieval date. Never summarise, rewrite or generate drug info (no AI). Uses, side effects and warnings link to the official product monograph.
 10. **Location is used once and never stored or logged.** Ask for it only after the user taps "Pharmacies near you". Wording is "Pharmacies near you", not "buy here"; never imply stock or prices.
 11. **Label photos never leave the device.** OCR runs in the browser; keep only the DIN, discard the image immediately, never upload or store it. Always show the matched product for the user to confirm, and offer "Type the DIN instead".
+12. **Never cache per-user health data on the server.** `cacheComponents` is on: read the session inside `<Suspense>`, and never put user data in `use cache` / `use cache: remote`. Use uncached reads, or `use cache: private` (kept in the user's browser only).
 
 ## Pipelines (for orientation)
 

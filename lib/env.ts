@@ -6,6 +6,8 @@ import { z } from "zod";
 // so the app keeps booting while later steps' secrets don't exist yet.
 const serverEnvSchema = z.object({
   DATABASE_URL: z.url(),
+  BETTER_AUTH_SECRET: z.string().min(32, "use `openssl rand -base64 32`"),
+  BETTER_AUTH_URL: z.url(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
