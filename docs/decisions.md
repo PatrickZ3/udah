@@ -1,0 +1,48 @@
+# Decisions
+
+Design decisions that refine or change the original proposal. Settled 2026-12-03 in a design review before starting V1.
+
+## Schedules
+
+1. **Recurrence types (V1):** daily at fixed times, specific weekdays, every N hours from an anchor time, each with an optional start and end date. **No as-needed (PRN) doses in V1**; could come back in V1.5. This keeps `dose_events.schedule_id` non-null.
+2. **Schedules are versioned, never edited in place.** Changing a dose time sets `effective_to = now` on the old row and inserts a new row with `effective_from = now`. `expand.ts` respects each row's window, so past occurrences and their `dose_events` never change.
+3. **Timezone:** schedules follow the IANA timezone on the user's profile, detected at sign-up and editable in Settings. If the device timezone differs, show a banner: "You're in a different timezone. Update?"
+
+## Logging
+
+4. **Snooze writes nothing to `dose_events`.** The dose stays *unconfirmed*, which is the truth. Snooze sets `snoozed_until` (10 / 30 / 60 min), and the dispatcher sends one ping then. The snoozed ping **replaces** the regular follow-up, so there's at most one extra ping per dose.
+5. **Quantity and supply:** `quantity` (decimal, so half-tablets work) is stored on each schedule row and `unit` (tablet, mL, puff…) on the medication. Supply is stored as a fact (`supply_count`, `supply_counted_at`), reset on each recount or refill. Units left = count − sum of `taken` quantities since `supply_counted_at`. Skipped doses don't reduce supply. Refill alert fires when days left ≤ `refill_alert_days` (default 7).
+6. **Late and retroactive logging:** `dose_events` stores `scheduled_for` (the key) and `taken_at` (what the user reports). Any past occurrence back to the medication's start can be logged or changed, and a *missed* dose that gets logged becomes taken or skipped. Doses can't be logged more than 1 hour before they're due.
+
+## Reminders
+
+7. **One notification per time slot:** "Udah? Time for your 8 PM medications". The action button gives the count: "Took all 3" (or "Taken" for a single dose), plus "Snooze". Tapping the body opens Today, scrolled to that slot.
+8. **Notification actions use a signed token.** Every push payload carries a short-lived HMAC token (user + exact occurrences + expiry ≈ 24 h). `/api/doses/quick-log` accepts that token or a session, never a bare `userId`. If the token is invalid, it opens the app instead.
+9. **Quiet hours** suppress follow-ups and snooze pings only. A due reminder for a dose the user scheduled always goes out.
+13. **"Took all N" covers exactly the doses in the notification.** The token lists the `(schedule_id, scheduled_for)` pairs. Quick-log upserts only those still unlogged; it never overwrites an existing log (even a skip) and never touches doses added after the notification was sent.
+
+## Demo access
+
+10. **"Try the demo" creates a throwaway user** seeded with 30 days of synthetic history and deleted after 24 h by the Vercel daily cron (Vercel Cron is fine here because nothing is time-critical). Visitors never see each other's data. There's no converting a demo into a real account.
+11. **Rate limit:** max 5 demo users per IP per hour, plus a global cap of 100 per day. Stored in Postgres (`demo_signups`: HMAC of the IP made with a server secret, never the raw IP, and `created_at`). Rows older than 24 h are deleted by the daily cron. No Redis.
+12. **Implementation:** Better Auth's `anonymous` plugin (check it against the installed version), plus `user.demo_expires_at`. Demo users can turn on push; their subscriptions are deleted with the user.
+- **Build order:** the demo flow is the **last step of V1**, after the core tracker works end to end.
+
+## Environments and tests
+
+14. **Neon branches:** `main` = production (Vercel), `dev` = local (`DATABASE_URL`), `test` = tests (`DATABASE_URL_TEST`). Tests run migrations against `test` and truncate tables between runs. **Guard:** the test setup refuses to run unless `DATABASE_URL_TEST` is set *and* is different from `DATABASE_URL`.
+
+## Onboarding and screens
+
+15. **Push permission is requested after the first medication is added**, on the "Turn on reminders" screen, and can be skipped. On iOS Safari without the app installed, show the "Add to Home Screen" steps instead of the button. A dismissible card on Today offers it again until reminders are on or the user taps "Not now" twice.
+16. **Today** shows today's occurrences grouped by time slot. Above them is a collapsed "From yesterday · N not recorded" section with yesterday's *unconfirmed* and *missed* doses. Older ones are only reachable from the medication's detail page.
+17. **"Delete my account" is in V1:** a hard cascade delete of every user row, behind a typed confirmation (e.g. type `delete`). It reuses the demo cleanup code. JSON export moves to V1.5, next to the doctor report. (The never-hard-delete rule applies to archiving medications, not to closing an account.)
+
+## Implementation details (settled while planning V1)
+
+- **A. Snooze storage:** a `dose_snoozes` table (`user_id`, `schedule_id`, `scheduled_for`, `snoozed_until`), unique on `(schedule_id, scheduled_for)`, always upserted. `reminder_log` stays a log of what was actually sent.
+- **B. Occurrence IDs:** `{scheduleId}_{scheduledFor as UTC epoch seconds}`. The server parses it and checks it: the schedule must belong to the user and the time must be a real occurrence of that schedule.
+- **C. Testing reminders locally:** a dev-only script calls `dispatch()` directly and sends real pushes to the local browser. QStash is connected only at deploy (step 12). No tunnel.
+- **D. Token secret:** the quick-log HMAC uses its own `REMINDER_TOKEN_SECRET`, not `BETTER_AUTH_SECRET`, so each one can be rotated on its own.
+- **E. Playwright flow in V1** ends on the medication detail page (the dose appears in recent history). The Insights check is added in V1.5.
+- **F. Tables per version:** `side_effects` and `drug_info_cache` aren't created in V1. Each version adds its own tables in its own migration.

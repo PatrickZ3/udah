@@ -1,0 +1,177 @@
+# Udah?
+
+**Name:** "Udah?" (said "oo-dah") is Indonesian for "done yet?", short for *udah minum obat?*, "have you taken your medicine?" Write **Udah?** in UI text, page titles and the PWA manifest. Use **udah** (no question mark) in URLs, the package name, the repo name, env prefixes and file names. Tagline: *Taken your meds yet?*
+
+**Mascot:** Cek, a green cicak (house gecko). Cicaks chirp "cek-cek", which sounds like "check". Build it as one SVG component, `components/Cek.tsx`, with `mood` (`hello | udah | taken | sleepy | missed`) and `size` props. Rules: Cek checks in and never scolds; always pair a mood with words; keep Cek out of serious moments (severe side effects, warnings); no drug names in anything Cek says in notifications.
+
+Personal medication tracker, built as a **web app** (no App Store / Play Store). One user manages their own medications: schedules, one-tap dose logging, reminders, side effects, refill tracking, insights and a doctor report. It's a portfolio project for eHealth roles, built in 3 weeks, using **synthetic data only**.
+
+Design reference: 15 mockup screens (Today, Log a dose, My medications, Add medication, Insights, Doctor report, desktop Today, Welcome + sign in, Turn on reminders, Medication detail, Settings, Drug details, Pharmacies near you, Scan the DIN, Is this your medication?). Notifications read like the family question, e.g. "Udah? Time for your 8 PM medications"; never put drug names in them. The full proposal lives outside this repo; summarise any decision that changes it in `docs/`.
+
+## Scope rules
+
+- **In MVP:** F1 meds + schedules · F2 Today view · F3 one-tap logging (taken / skipped / snooze) · F4 skip reasons · F5 side-effect log · F6 supply + refill alert · F7 web push reminders + one follow-up · F8 insights · F10 accessibility · F11 drug details from Health Canada's Drug Product Database (also auto-fills Add medication) · F12 doctor report (PDF / print).
+- **Stretch, in this order:** F15 scan the DIN (camera + `tesseract.js` in the browser → Health Canada lookup → user confirms), then F17 pharmacies near you (OpenStreetMap via Overpass + Leaflet).
+- **Out of scope; don't build:** caregiver accounts or sharing, drug-interaction checking, dosage advice, email sending, barcode/UPC lookup (no free Canadian UPC→DIN data), FHIR or pharmacy integration, native mobile apps.
+- This is not medical software. Never generate dosing or clinical advice. Keep the "records what you report, not medical advice" note visible.
+
+## Versions and build order
+
+Build one version at a time. Each one must work end to end before the next starts.
+
+- **V1, core tracker:** auth → schema + seed → add/edit medications + schedules → Today view → one-tap logging (taken / skipped / snooze, skip reasons) → supply + refill alert → PWA + web push reminders + one follow-up → delete my account → accessibility pass → deploy to Vercel → "Try the demo" flow (last, only once the core tracker works end to end). The full code review comes after V1.
+- **V1.5:** side-effect log → Insights (Recharts) → doctor report PDF.
+- **V2:** drug details from Health Canada DPD (+ auto-fill Add medication) → scan the DIN.
+- **V3 (stretch):** pharmacies near you.
+
+## Current status
+
+- Neon project "Udah?" created: AWS US East, Postgres only. Neon's own Auth/Better Auth toggle, storage, functions, AI gateway and realtime are **off**. We use Better Auth as a library in the app, with its tables in this same database.
+- Neon branches: `main` = production (Vercel), `dev` = local (`DATABASE_URL` in `.env.local`), `test` = tests (`DATABASE_URL_TEST` in `.env.local`).
+- Next.js 16 + Tailwind 4 scaffolded (create-next-app defaults). V1 design decisions are settled in `docs/decisions.md`; step-by-step plan in `docs/v1-plan.md`.
+- V1 step 1 (foundations) done: `.env.example`, `lib/env.ts`, shadcn/ui, Atkinson Hyperlegible Next, Vitest + test-DB guard.
+- Next step: V1 step 2, DB + auth (Better Auth).
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| Framework | Next.js (App Router) + TypeScript (strict) |
+| UI | Tailwind CSS 4 + shadcn/ui (Base UI primitives, `base-nova` preset), `lucide-react` icons, Atkinson Hyperlegible Next font |
+| Database | Neon Postgres, via Drizzle ORM + `@neondatabase/serverless` |
+| Auth | Better Auth (email + password, no email verification), Drizzle adapter |
+| Validation | Zod (shared client/server), react-hook-form |
+| Dates | `date-fns` + `@date-fns/tz` |
+| Charts | Recharts |
+| PWA / push | `@serwist/next` service worker, `web-push` (VAPID) |
+| Scheduler | Upstash QStash: one schedule every 5 min → `/api/cron/reminders` |
+| PDF | `@react-pdf/renderer` |
+| Drug data | Health Canada Drug Product Database API (free, no key), server-side only, cached in `drug_info_cache` |
+| Scanning (stretch) | `tesseract.js` in the browser; camera via `getUserMedia` (HTTPS only) |
+| Maps (stretch) | OpenStreetMap via Overpass API, `leaflet` + `react-leaflet`, keep the © OpenStreetMap attribution |
+| Tests | Vitest, React Testing Library, Playwright |
+| Hosting | Vercel Hobby (cron is once a day there, so never use Vercel Cron for reminders) |
+
+Don't add Supabase, Prisma, NextAuth, or a client-side data store unless asked.
+
+## Commands
+
+```bash
+npm run dev            # local dev
+npm run build          # production build
+npm run lint
+npm run test           # vitest
+npm run test:e2e       # playwright
+npx drizzle-kit generate   # create a migration from lib/db/schema.ts
+npx drizzle-kit migrate    # apply migrations to DATABASE_URL
+npx tsx scripts/seed.ts    # synthetic demo patient + 30 days of history
+```
+
+Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse to run unless it's set and differs from `DATABASE_URL`), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` (`mailto:` address), `REMINDER_TOKEN_SECRET` (HMAC for notification quick-log), `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Never commit `.env*` files except `.env.example`.
+
+## Folder layout
+
+```
+app/(auth)/...                 sign-in, sign-up
+app/(app)/page.tsx             Today
+app/(app)/doses/[occurrenceId] Log a dose
+app/(app)/medications/...      list, new, [id]
+app/(app)/insights             Insights
+app/(app)/report               Doctor report preview
+app/(app)/drugs/[din]          Drug details (Health Canada data)
+app/(app)/pharmacies           Pharmacies near you (stretch)
+app/(app)/medications/scan     Scan the DIN (stretch)
+app/(app)/medications/[id]     Medication detail (14-day history, recent log)
+app/(app)/settings             reminders, devices, follow-up timing, quiet hours, missed-after, export / delete my data
+app/api/auth/[...all]          Better Auth
+app/api/push/subscribe         save push subscription
+app/api/cron/reminders         QStash target (verify signature)
+app/api/doses/quick-log        notification Taken / Snooze
+app/api/report/pdf             PDF download
+app/sw.ts, app/manifest.ts     PWA
+actions/                       Server Actions (mutations)
+components/                    UI components
+lib/db/schema.ts, client.ts
+lib/auth.ts, auth-client.ts, access.ts
+lib/schedule/expand.ts, status.ts
+lib/adherence.ts, supply.ts, push.ts, report.ts
+lib/reminders/dispatch.ts
+lib/drugs/dpd.ts               Health Canada DPD client + cache
+lib/pharmacies.ts              Overpass query (stretch)
+lib/scan/din.ts                find + clean a DIN in OCR text (stretch)
+lib/validation/*.ts
+drizzle/                       generated migrations (don't hand-edit)
+scripts/seed.ts
+tests/, e2e/, docs/
+```
+
+## Data model
+
+Tables: Better Auth tables (`user` gets a `timezone` IANA field, plus `isAnonymous` + `demo_expires_at` for demo users) · `medications` (optional `din`, `unit`, `supply_count`, `supply_counted_at`) · `schedules` (one row per dose time: recurrence rule, `quantity`, `effective_from`, `effective_to`) · `dose_events` · `side_effects` · `push_subscriptions` · `reminder_log` · `user_settings` · `drug_info_cache` (`din`, raw JSON, `fetched_at`; refresh weekly) · `demo_signups` (`ip_hash`, `created_at`). Decisions behind these are in `docs/decisions.md`.
+
+- **Schedules are versioned, never edited in place.** An edit sets `effective_to = now` on the old row and inserts a new one. Recurrence types: daily, specific weekdays, every N hours, optional start and end date. No as-needed (PRN) doses in V1.
+- `schedules.quantity` is a decimal (half-tablets are allowed); `medications.unit` is tablet / mL / puff….
+- **Supply:** `supply_count` + `supply_counted_at` are facts, reset on recount or refill. Units left = count − sum of `taken` quantities since then. Skipped doses don't reduce supply.
+- `dose_events` has a unique key on `(schedule_id, scheduled_for)`. Always **upsert**, never a blind insert. It stores `taken_at` (what the user reports) separately from `scheduled_for`. Past occurrences can be logged late; doses can't be logged more than 1 h before they're due.
+- **Snooze** never writes `dose_events`; the dose stays unconfirmed. `dose_snoozes.snoozed_until` (unique on `(schedule_id, scheduled_for)`, upserted) tells the dispatcher to send one ping, which replaces the follow-up.
+- Occurrence IDs in URLs: `{scheduleId}_{UTC epoch seconds}`, validated on the server.
+- **Demo users** (Better Auth `anonymous` plugin) are deleted with all their data once `demo_expires_at` (24 h) has passed. `demo_signups` stores an HMAC of the IP, never the raw IP. Limits: 5 per IP per hour, 100 per day.
+- Every table with user data has `user_id`. Archive medications (`archived_at`); never hard-delete them.
+- Store all timestamps as `timestamptz` in UTC. Keep the user's IANA timezone and do schedule maths in that zone.
+- `reminder_log` unique on `(schedule_id, scheduled_for, kind)` with kind `due | follow-up`, so a reminder is never sent twice.
+- `user_settings`: `missed_after_min` (default 120), `followup_after_min` (default 30), quiet hours, generic push text.
+
+## Core rules (don't break these)
+
+1. **Store facts; calculate everything else.** Dose occurrences, status, adherence %, pills left and days left are computed, not stored.
+2. **A schedule is not proof.** A dose with no `dose_events` row is *unconfirmed*, and becomes *missed* only after `missed_after_min`. Only explicit user actions write `taken` / `skipped`.
+3. **Status values:** `taken`, `skipped`, `upcoming`, `unconfirmed`, `missed`. The metric label is "recorded doses taken", never "adherence".
+4. **Authorization lives on the server.** Every Server Action / Route Handler calls `getSession()` then `assertOwner()` from `lib/access.ts`. Never trust a `userId` from the client. The browser never talks to Neon.
+5. **Validate with Zod on the server**, even when the form already validated.
+6. `/api/cron/reminders` must verify the QStash signature and be idempotent.
+7. **Push text is generic** ("Time for your 8 PM medications"); no drug names on the lock screen. Delete subscriptions that return 404/410.
+8. The doctor report is generated on request and downloaded to the device only. Never email it or create public links.
+9. **Drug information is shown exactly as Health Canada publishes it**, with the source and retrieval date. Never summarise, rewrite or generate drug info (no AI). Uses, side effects and warnings link to the official product monograph.
+10. **Location is used once and never stored or logged.** Ask for it only after the user taps "Pharmacies near you". Wording is "Pharmacies near you", not "buy here"; never imply stock or prices.
+11. **Label photos never leave the device.** OCR runs in the browser; keep only the DIN, discard the image immediately, never upload or store it. Always show the matched product for the user to confirm, and offer "Type the DIN instead".
+
+## Pipelines (for orientation)
+
+- **Page load:** Server Component → `getSession()` → Drizzle query → HTML.
+- **Mutation:** Server Action → Zod → session + `assertOwner` → upsert → `revalidatePath`.
+- **Reminder run (every 5 min):** QStash → cron route → `dispatch.ts` expands schedules for the window → skips logged or already-sent doses → `web-push` → writes `reminder_log`. The same run sends one follow-up for doses still unlogged after `followup_after_min`.
+- **Notification tap:** service worker → `/api/doses/quick-log` → same upsert as in-app logging.
+- **Computed:** `schedule/expand.ts` (rules → concrete times, DST-safe) → `schedule/status.ts` → `adherence.ts` / `supply.ts` / `report.ts`.
+
+## Code style
+
+- TypeScript strict, no `any`. Prefer Server Components; add `"use client"` only for interactivity.
+- Keep `lib/schedule/*`, `adherence.ts` and `supply.ts` **pure** (no DB or I/O) so they're unit-testable.
+- Small, named functions. Explain *why* in comments, not *what*.
+- Error and empty states on every screen.
+
+## Accessibility (part of the product, not polish)
+
+- Touch targets ≥ 44 px, body text ≥ 16 px, WCAG AA contrast.
+- Never show status by colour alone; always pair it with a word or icon.
+- Real `<button>`, `<a>`, `<label>` elements; `aria-label` on icon-only buttons; keyboard reachable.
+- Layouts work in a phone browser (single column, bottom nav) and on desktop (sidebar, two columns).
+
+## Testing expectations
+
+- Unit tests for `expand.ts` (daily, weekly, every-N-hours, end dates, **DST transitions in America/Toronto**), `status.ts` (grace-window boundaries), `adherence.ts` (empty data), `supply.ts`, and `dispatch.ts` (no double sends).
+- An authorization test: user A can never read or change user B's data.
+- DB-backed tests run against the Neon `test` branch and truncate tables between runs. The setup must abort if `DATABASE_URL_TEST` is missing or equals `DATABASE_URL`.
+- One Playwright flow: sign in → add a medication → log a dose → see it on the medication detail page (V1); extend to Insights in V1.5.
+
+## iPhone note
+
+Web push on iOS works only after the user adds the site to the Home Screen (Safari → Share → Add to Home Screen), and the permission request must follow a tap. Onboarding should explain this; the app must work fully without push.
+
+## Working with me
+
+- I know Next.js and TypeScript well; Neon, Drizzle, Better Auth and QStash are new to me. Briefly explain unfamiliar patterns when you introduce them.
+- Before large refactors or new dependencies, explain the plan and ask.
+- When a choice affects scope, privacy or the data model, point it out instead of deciding silently.
+- Work in small steps: one feature per session, and say which commands I need to run (migrations, installs, key generation). Never put real secrets in code or in chat output.
+- Update the "Current status" section above when a step is finished.
