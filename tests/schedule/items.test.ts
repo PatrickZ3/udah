@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDoseItems } from "@/lib/schedule/items";
+import { buildDoseItems, nextDoseSlot, type DoseItem } from "@/lib/schedule/items";
 
 const scheduleId = "11111111-2222-4333-8444-555555555555";
 const med = {
@@ -43,5 +43,39 @@ describe("buildDoseItems", () => {
       ["unconfirmed", "2026-01-12T13:30:00.000Z"],
     ]);
     expect(items[0].id).toBe(`${scheduleId}_1768050000`);
+  });
+});
+
+describe("nextDoseSlot", () => {
+  const item = (iso: string, status: DoseItem["status"], id = iso): DoseItem => ({
+    id,
+    medication: { id: "m", name: "Test", strength: null, unit: "tablet", instructions: null },
+    scheduledFor: new Date(iso),
+    quantity: 1,
+    status,
+    takenAt: null,
+    skipReason: null,
+    snoozedUntil: null,
+  });
+
+  it("skips logged and missed doses, groups the doses at the next time", () => {
+    const slot = nextDoseSlot([
+      item("2026-01-10T13:00:00Z", "missed"),
+      item("2026-01-10T13:00:00Z", "taken", "b"),
+      item("2026-01-11T01:00:00Z", "upcoming", "c"),
+      item("2026-01-11T01:00:00Z", "upcoming", "d"),
+      item("2026-01-11T02:00:00Z", "upcoming", "e"),
+    ]);
+    expect(slot?.at.toISOString()).toBe("2026-01-11T01:00:00.000Z");
+    expect(slot?.items.map((i) => i.id)).toEqual(["c", "d"]);
+    expect(slot?.dueNow).toBe(false);
+  });
+
+  it("a due-but-not-logged dose counts as due now", () => {
+    expect(nextDoseSlot([item("2026-01-10T13:00:00Z", "unconfirmed")])?.dueNow).toBe(true);
+  });
+
+  it("null when nothing is left", () => {
+    expect(nextDoseSlot([item("2026-01-10T13:00:00Z", "skipped")])).toBeNull();
   });
 });

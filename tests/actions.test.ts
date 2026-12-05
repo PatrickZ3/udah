@@ -174,7 +174,7 @@ describe("medication actions", () => {
     await userWithSchedule("a");
     as("a");
     const fd = form({ name: "New med", unit: "tablet", kind: "daily", times: ["08:00", "20:00"], quantity: "0.5", startDate: "2026-01-01", endDate: "", supplyCount: "30" });
-    await expect(createMedication({}, fd)).rejects.toThrow("REDIRECT /medications/");
+    await expect(createMedication({}, fd)).rejects.toThrow("REDIRECT /medications?med=");
     const med = await db.query.medications.findFirst({ where: eq(s.medications.name, "New med"), with: { schedules: true } });
     expect(med).toMatchObject({ userId: "a", supplyCount: 30 });
     expect(med?.schedules.map((r) => [r.timeOfDay, r.quantity])).toEqual(

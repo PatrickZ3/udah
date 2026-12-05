@@ -1,8 +1,9 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AddMedicationModalFromQuery } from "@/components/add-medication-modal";
-import { Cek } from "@/components/Cek";
+import { Cek, type CekMood } from "@/components/Cek";
+import { CekSays } from "@/components/cek-says";
+import { QueryModals } from "@/components/query-modals";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/access";
 import { describeSchedules, formatQuantity, formatTimeOfDay, medLabel } from "@/lib/format";
@@ -25,7 +26,7 @@ export default function MedicationsPage({ searchParams }: PageProps<"/medication
         <MedicationList />
       </Suspense>
       <Suspense fallback={null}>
-        <AddMedicationModalFromQuery searchParams={searchParams} />
+        <QueryModals searchParams={searchParams} />
       </Suspense>
     </>
   );
@@ -40,6 +41,7 @@ async function MedicationList() {
   ]);
   const unitsLeft = await getUnitsLeft(user.id, meds);
   const todayKey = localDateKey(new Date(), user.timezone);
+  const supplies = new Map(meds.map((m) => [m.id, supplyStatus(unitsLeft.get(m.id) ?? null, activeSchedules(m, todayKey), settings.refillAlertDays)]));
 
   return (
     <>
@@ -49,6 +51,8 @@ async function MedicationList() {
           <p>No medications yet. Add one to start tracking.</p>
         </section>
       ) : (
+        <>
+        <SupplySummary meds={meds} supplies={supplies} />
         <section aria-labelledby="scheduled-h" className="flex flex-col gap-3">
           <h2 id="scheduled-h" className="font-bold tracking-wide text-ink-muted uppercase">
             Scheduled · {meds.length}
@@ -59,11 +63,12 @@ async function MedicationList() {
                 key={m.id}
                 med={m}
                 todayKey={todayKey}
-                supply={supplyStatus(unitsLeft.get(m.id) ?? null, activeSchedules(m, todayKey), settings.refillAlertDays)}
+                supply={supplies.get(m.id)!}
               />
             ))}
           </ul>
         </section>
+        </>
       )}
 
       {archived.length > 0 && (
@@ -72,7 +77,7 @@ async function MedicationList() {
           <ul className="mt-2 flex flex-col">
             {archived.map((m) => (
               <li key={m.id}>
-                <Link href={`/medications/${m.id}`} className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">
+                <Link href={`/medications?med=${m.id}`} scroll={false} className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">
                   {medLabel(m)}
                 </Link>
               </li>
@@ -81,6 +86,27 @@ async function MedicationList() {
         </details>
       )}
     </>
+  );
+}
+
+/** Cek's one-line supply check for the whole list: one mood, always with words. */
+function SupplySummary({ meds, supplies }: { meds: MedicationWithSchedules[]; supplies: Map<string, SupplyStatus> }) {
+  const low = meds.filter((m) => supplies.get(m.id)?.refill);
+  const untracked = meds.filter((m) => supplies.get(m.id)?.units === null).length;
+  const count = `${meds.length} ${meds.length === 1 ? "medication" : "medications"}`;
+  let mood: CekMood = "taken";
+  let text = `Semua beres! ${count}, all stocked up.`;
+  if (low.length > 0) {
+    mood = "udah";
+    text = `Cek, cek! ${low.map((m) => m.name).join(" and ")} ${low.length === 1 ? "is" : "are"} running low. Refill soon?`;
+  } else if (untracked > 0) {
+    mood = "hello";
+    text = `${count}. Count what you have on ${untracked === 1 ? "one more" : `${untracked} more`} to get refill reminders.`;
+  }
+  return (
+    <CekSays mood={mood} className="md:max-w-2xl">
+      {text}
+    </CekSays>
   );
 }
 
@@ -113,7 +139,7 @@ function MedicationCard({ med, todayKey, supply }: { med: MedicationWithSchedule
         </div>
       )}
 
-      <Link href={`/medications/${med.id}`} className="inline-flex min-h-11 items-center self-start text-primary underline underline-offset-4">
+      <Link href={`/medications?med=${med.id}`} scroll={false} className="inline-flex min-h-11 items-center self-start text-primary underline underline-offset-4">
         View history and details<span className="sr-only">: {medLabel(med)}</span>
       </Link>
     </li>

@@ -1,44 +1,23 @@
-import { Archive, ChevronLeft } from "lucide-react";
+import { Archive } from "lucide-react";
 import Link from "next/link";
-import { Suspense } from "react";
 import { setArchived } from "@/actions/medications";
-import { DoseModalFromQuery } from "@/components/dose-modal";
 import { StatusBadge } from "@/components/status-badge";
-import { SupplyForm } from "@/components/supply-form";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { orNotFound, requireUser } from "@/lib/access";
-import { describeSchedules, formatDateTime, formatDay, formatQuantity, formatTime, formatTimeOfDay, medLabel } from "@/lib/format";
-import { activeSchedules, getDoseEvents, getMedication, getSettings, getUnitsLeft } from "@/lib/queries";
+import { describeSchedules, formatDateTime, formatDay, formatQuantity, formatTime, formatTimeOfDay } from "@/lib/format";
+import { activeSchedules, getDoseEvents, getSettings, getUnitsLeft, type MedicationWithSchedules } from "@/lib/queries";
 import { localDateKey, localDayStart } from "@/lib/schedule/expand";
 import { buildDoseItems, type DoseItem } from "@/lib/schedule/items";
 import type { DoseStatus } from "@/lib/schedule/status";
 import { supplyStatus } from "@/lib/supply";
 
-export const metadata = { title: "Medication · Udah?" };
-
 const HISTORY_DAYS = 14;
 const card = "rounded-card border border-border bg-surface";
 
-export default function MedicationPage({ params, searchParams }: PageProps<"/medications/[id]">) {
-  return (
-    <>
-      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
-        <MedicationDetail params={params} />
-      </Suspense>
-      {/* ?dose=<occurrenceId>: Recent log rows open the dose modal here (late logging). */}
-      <Suspense fallback={null}>
-        <DoseModalFromQuery searchParams={searchParams} />
-      </Suspense>
-    </>
-  );
-}
-
-async function MedicationDetail({ params }: { params: PageProps<"/medications/[id]">["params"] }) {
-  const { id } = await params;
-  const user = await requireUser();
+/** A medication's details, shown in the ?med=<id> modal on My medications. */
+export async function MedicationDetail({ user, med }: { user: { id: string; timezone: string }; med: MedicationWithSchedules }) {
   const tz = user.timezone;
   const now = new Date();
-  const med = await orNotFound(getMedication(user.id, id));
+  const here = `/medications?med=${med.id}`;
   const scheduleIds = med.schedules.map((s) => s.id);
   const from = localDayStart(now, tz, -(HISTORY_DAYS - 1));
   const to = localDayStart(now, tz, 1);
@@ -56,22 +35,17 @@ async function MedicationDetail({ params }: { params: PageProps<"/medications/[i
 
   return (
     <>
-      <header className="flex items-center justify-between">
-        <Link href="/medications" className="-ml-3 flex size-11 items-center justify-center rounded-control hover:bg-surface-muted" aria-label="Back to My medications">
-          <ChevronLeft className="size-6" aria-hidden="true" />
-        </Link>
-        {!med.archivedAt && (
-          <Link href={`/medications/${med.id}/edit`} className="flex min-h-11 items-center px-2 font-bold text-primary underline underline-offset-4">
-            Edit
-          </Link>
-        )}
-      </header>
-
       <section className="flex flex-col gap-2">
-        <h1 className="text-[32px]">{medLabel(med)}</h1>
-        <p className="text-ink-muted">
-          {[med.instructions, rules[0] && formatQuantity(rules[0].quantity, med.unit)].filter(Boolean).join(" · ") || describeSchedules(rules)}
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-ink-muted">
+            {[med.instructions, rules[0] && formatQuantity(rules[0].quantity, med.unit)].filter(Boolean).join(" · ") || describeSchedules(rules)}
+          </p>
+          {!med.archivedAt && (
+            <Link href={`${here}&edit=${med.id}`} scroll={false} className="-mt-3 flex min-h-11 items-center px-2 font-bold text-primary underline underline-offset-4">
+              Edit
+            </Link>
+          )}
+        </div>
         {med.archivedAt && (
           <p className="inline-flex items-center gap-2 self-start rounded-full bg-surface-muted px-3 py-1">
             <Archive className="size-4" aria-hidden="true" /> Stopped on {formatDay(med.archivedAt, tz)}
@@ -92,7 +66,7 @@ async function MedicationDetail({ params }: { params: PageProps<"/medications/[i
         {med.din && <p className="text-ink-muted">DIN {med.din}</p>}
       </section>
 
-      <section id="supply" aria-label="Supply" className="grid grid-cols-2 gap-2">
+      <section aria-label="Supply" className="grid grid-cols-2 gap-2">
         <Stat value={supply.days ?? "—"} label="days of supply left" />
         <Stat value={supply.units ?? "—"} label={`${med.unit}s left`} />
         {supply.units === null && <p className="col-span-2 text-ink-muted">Not counted yet. Use &ldquo;I refilled it&rdquo; to enter how many you have.</p>}
@@ -112,7 +86,7 @@ async function MedicationDetail({ params }: { params: PageProps<"/medications/[i
           <ul className="flex flex-col divide-y divide-border border-t border-border">
             {recent.map((i) => (
               <li key={i.id}>
-                <Link href={`/medications/${med.id}?dose=${i.id}`} scroll={false} className="flex items-start justify-between gap-3 px-1 py-3 hover:bg-surface-muted">
+                <Link href={`${here}&dose=${i.id}`} scroll={false} className="flex items-start justify-between gap-3 px-1 py-3 hover:bg-surface-muted">
                   <span className="flex flex-col">
                     <span>{relativeDay(i.scheduledFor, now, tz)}, {formatTime(i.scheduledFor, tz)}</span>
                     <span className="text-ink-muted">{logDetail(i, tz, settings.missedAfterMin)}</span>
@@ -134,13 +108,9 @@ async function MedicationDetail({ params }: { params: PageProps<"/medications/[i
       ) : (
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-3">
-            {/* Native popover: opens without JS, Esc closes it, focus is handled by the browser. */}
-            <button type="button" popoverTarget="refill" className={buttonVariants({ variant: "outline" })}>
+            <Link href={`${here}&refill=${med.id}`} scroll={false} className={buttonVariants({ variant: "outline" })}>
               I refilled it
-            </button>
-            <div id="refill" popover="auto" className={`${card} m-auto w-[min(26rem,calc(100vw-2.5rem))] p-5 backdrop:bg-ink/40`}>
-              <SupplyForm medicationId={med.id} unit={med.unit} />
-            </div>
+            </Link>
             <form action={setArchived.bind(null, med.id, true)} className="flex">
               <Button type="submit" variant="outline" className="w-full">
                 Stop taking
