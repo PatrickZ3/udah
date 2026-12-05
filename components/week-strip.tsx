@@ -1,0 +1,90 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef } from "react";
+import { DayStatusIcon } from "@/components/day-status";
+import type { DayState } from "@/lib/schedule/items";
+
+export type StripDay = {
+  key: string;
+  weekday: string; // "Thu"
+  day: number;
+  href: string | null; // null = a future day, not selectable
+  selected: boolean;
+  isToday: boolean;
+  state: DayState | null; // null = no doses that day
+  label: string; // full aria-label, e.g. "Thursday December 3, 3 of 4 recorded, 1 missed"
+};
+
+const SWIPE_PX = 50;
+
+/**
+ * Sunday–Saturday on Today. Swipe (phone) or ←/→ (keyboard, while focus is in the strip) moves
+ * a week; the calendar button (children) jumps further. Borderless: no card behind it.
+ */
+export function WeekStrip({ days, prevHref, nextHref, children }: { days: StripDay[]; prevHref: string; nextHref: string | null; children?: React.ReactNode }) {
+  const router = useRouter();
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const go = (href: string | null) => href && router.push(href, { scroll: false });
+
+  return (
+    <div className="flex items-center gap-3">
+      <ul
+        aria-label="This week"
+        className="grid flex-1 touch-pan-y grid-cols-7"
+        onTouchStart={(e) => (start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+        onTouchEnd={(e) => {
+          if (!start.current) return;
+          const dx = e.changedTouches[0].clientX - start.current.x;
+          const dy = e.changedTouches[0].clientY - start.current.y;
+          start.current = null;
+          if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy)) go(dx > 0 ? prevHref : nextHref);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") go(prevHref);
+          else if (e.key === "ArrowRight") go(nextHref);
+        }}
+      >
+        {days.map((d) => (
+          <li key={d.key} className="flex justify-center">
+            <StripCell day={d} />
+          </li>
+        ))}
+      </ul>
+      {children}
+    </div>
+  );
+}
+
+function StripCell({ day: d }: { day: StripDay }) {
+  const tone = d.selected ? "bg-primary text-white" : d.href === null ? "text-ink-muted" : d.isToday ? "font-bold text-primary" : "text-ink";
+  const body = (
+    <>
+      <span className="text-sm">{d.weekday}</span>
+      <span className="text-xl leading-none font-bold">{d.day}</span>
+      <span className="flex h-5 items-center">
+        {d.isToday ? <span className="text-sm font-bold">Today</span> : d.state && <DayStatusIcon state={d.state} small inverse={d.selected} />}
+      </span>
+    </>
+  );
+  const cell = `flex h-[78px] w-full max-w-16 min-w-11 flex-col items-center justify-center gap-1 rounded-[24px] ${tone}`;
+  if (d.href === null) {
+    return (
+      <span className={cell} aria-label={d.label}>
+        {body}
+      </span>
+    );
+  }
+  return (
+    <Link
+      href={d.href}
+      scroll={false}
+      aria-label={d.label}
+      aria-current={d.selected ? "date" : undefined}
+      className={`${cell} ${d.selected ? "" : "hover:bg-surface-muted"} focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none`}
+    >
+      {body}
+    </Link>
+  );
+}

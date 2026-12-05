@@ -72,3 +72,8 @@ export function toLocalInput(at: Date, timeZone: string): string {
 
 /** "YYYY-MM-DD" in the user's zone (client-safe twin of expand.localDateKey). */
 export const localDateKeyOf = (at: Date, timeZone: string) => toLocalInput(at, timeZone).slice(0, 10);
+
+/** "3 of 4 recorded, 1 missed": words for a day or a month (never "adherence"). */
+export function recordedText(d: { recorded: number; total: number; missed: number; notLogged: number }): string {
+  return [`${d.recorded} of ${d.total} recorded`, d.missed > 0 && `${d.missed} missed`, d.notLogged > 0 && `${d.notLogged} not logged yet`].filter(Boolean).join(", ");
+}

@@ -1,4 +1,4 @@
-import { expandSchedules, occurrenceId, type ScheduleRule } from "@/lib/schedule/expand";
+import { expandSchedules, localDateKey, occurrenceId, type ScheduleRule } from "@/lib/schedule/expand";
 import { doseStatus, type DoseStatus } from "@/lib/schedule/status";
 
 type Med = { id: string; name: string; strength: string | null; unit: string; instructions: string | null; schedules: (ScheduleRule & { medicationId: string })[] };
@@ -65,4 +65,53 @@ export function nextDoseSlot(items: DoseItem[]): { at: Date; dueNow: boolean; it
   const at = pending[0].scheduledFor;
   const slot = pending.filter((i) => i.scheduledFor.getTime() === at.getTime());
   return { at, dueNow: slot.some((i) => i.status === "unconfirmed"), items: slot };
+}
+
+export type DayState = "all-recorded" | "missed" | "not-logged" | "in-progress";
+export type DaySummary = { dateKey: string; recorded: number; total: number; missed: number; notLogged: number; state: DayState };
+
+/**
+ * One summary per local day that has doses (days without any are left out). "Recorded" means
+ * taken or skipped. Today is always in progress; on other days missed wins over not logged.
+ */
+export function summariseDays(items: DoseItem[], timeZone: string, todayKey: string): Map<string, DaySummary> {
+  const days = new Map<string, DaySummary>();
+  for (const item of items) {
+    const dateKey = localDateKey(item.scheduledFor, timeZone);
+    const day = days.get(dateKey) ?? { dateKey, recorded: 0, total: 0, missed: 0, notLogged: 0, state: "all-recorded" };
+    day.total++;
+    if (item.status === "taken" || item.status === "skipped") day.recorded++;
+    else if (item.status === "missed") day.missed++;
+    else day.notLogged++;
+    days.set(dateKey, day);
+  }
+  for (const day of days.values()) {
+    day.state = day.dateKey >= todayKey ? "in-progress" : day.missed > 0 ? "missed" : day.notLogged > 0 ? "not-logged" : "all-recorded";
+  }
+  return days;
+}
+
+// Calendar arithmetic on "YYYY-MM-DD" keys: plain dates, so UTC maths is exact (no DST).
+const keyDate = (key: string) => new Date(`${key}T00:00:00Z`);
+export const addDays = (key: string, n: number) => new Date(keyDate(key).getTime() + n * 86_400_000).toISOString().slice(0, 10);
+/** 0 = Sunday … 6 = Saturday. */
+export const weekdayOf = (key: string) => keyDate(key).getUTCDay();
+
+const isRealDate = (key: string) => /^\d{4}-\d{2}-\d{2}$/.test(key) && !Number.isNaN(keyDate(key).getTime()) && keyDate(key).toISOString().startsWith(key);
+
+/** `?date=` from the URL: a real date up to today, otherwise today. */
+export function pickDateKey(raw: unknown, todayKey: string): string {
+  return typeof raw === "string" && isRealDate(raw) && raw <= todayKey ? raw : todayKey;
+}
+
+/** `?month=` from the URL: a real "YYYY-MM" up to this month, otherwise this month. */
+export function pickMonthKey(raw: unknown, todayKey: string): string {
+  const thisMonth = todayKey.slice(0, 7);
+  return typeof raw === "string" && isRealDate(`${raw}-01`) && raw <= thisMonth ? raw : thisMonth;
+}
+
+/** "2026-12" → "2026-11" (n = -1) or "2027-01" (n = 1). */
+export function addMonths(monthKey: string, n: number): string {
+  const [y, m] = monthKey.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
 }
