@@ -2,6 +2,10 @@
 // branch (DATABASE_URL). Re-running replaces the demo user, so it's safe to repeat.
 //   npx tsx scripts/seed.ts
 // Sign in afterwards with demo@udah.test / udah-demo-password.
+//
+// Any other database (e.g. production) needs its own password, because the one above
+// is public in this repo:
+//   SEED_PASSWORD='your-own-password' DATABASE_URL='<url>' npx tsx scripts/seed.ts
 // All names and data are synthetic; DINs are left empty so nothing points at a real product.
 
 import { randomUUID } from "node:crypto";
@@ -9,7 +13,7 @@ import { loadEnvConfig } from "@next/env";
 import { TZDate } from "@date-fns/tz";
 
 const EMAIL = "demo@udah.test";
-const PASSWORD = "udah-demo-password"; // dev-only demo login, not a secret
+const DEV_PASSWORD = "udah-demo-password"; // dev-only demo login, not a secret
 const TZ = "America/Toronto";
 const DAYS = 30;
 const SKIP_REASONS = ["Forgot", "Side effects", "Ran out", "Felt unwell", "Other"];
@@ -36,7 +40,18 @@ function rng(seed: number) {
 }
 
 async function main() {
-  loadEnvConfig(process.cwd());
+  const { loadedEnvFiles } = loadEnvConfig(process.cwd());
+  // The dev database is the one in .env.local. A DATABASE_URL typed in front of the
+  // command (shell env wins over the file) is any other database, e.g. production.
+  const fileUrl = loadedEnvFiles.map((f) => f.contents.match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim().replace(/^['"]|['"]$/g, "")).find(Boolean);
+  const isDevTarget = process.env.DATABASE_URL === fileUrl;
+  const custom = process.env.SEED_PASSWORD;
+  if (!isDevTarget && (!custom || custom.length < 12)) {
+    console.error("Refusing to seed: this isn't the .env.local dev database, and the default demo password is public.");
+    console.error("Set your own (12+ characters): SEED_PASSWORD='...' DATABASE_URL='<url>' npx tsx scripts/seed.ts");
+    process.exit(1);
+  }
+  const PASSWORD = custom ?? DEV_PASSWORD;
   // Imported after the env is loaded: the DB client reads DATABASE_URL at import time.
   const { eq } = await import("drizzle-orm");
   const { hashPassword } = await import("better-auth/crypto");
@@ -134,6 +149,7 @@ async function main() {
     db.insert(s.doseEvents).values(doseEvents),
   ]);
 
+  console.log(`Password: ${custom ? "the SEED_PASSWORD you set" : DEV_PASSWORD}`);
   console.log(`Seeded ${EMAIL}: ${medications.length} medications, ${schedules.length} schedules, ${doseEvents.length} dose events.`);
 }
 
