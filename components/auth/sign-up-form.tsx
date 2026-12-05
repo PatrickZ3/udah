@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useSyncExternalStore } from "react";
 import { signUp, type AuthFormState } from "@/actions/auth";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -38,14 +38,14 @@ export function SignUpForm() {
           maxLength={128}
           aria-describedby="password-hint"
         />
-        <p id="password-hint" className="text-muted-foreground">
+        <p id="password-hint" className="text-ink-muted">
           At least 8 characters.
         </p>
       </div>
       <input type="hidden" name="timezone" value={timezone} />
 
       {state.error && (
-        <p id="form-error" role="alert" className="text-destructive">
+        <p id="form-error" role="alert" className="font-bold text-missed-strong">
           {state.error}
         </p>
       )}
@@ -53,12 +53,9 @@ export function SignUpForm() {
       <Button type="submit" disabled={pending}>
         {pending ? "Creating account…" : "Create account"}
       </Button>
-      <p>
-        Already have an account?{" "}
-        <Link href="/sign-in" className="underline underline-offset-4">
-          Sign in
-        </Link>
-      </p>
+      <Link href="/sign-in" className={buttonVariants({ variant: "outline", className: "border-primary font-bold text-primary" })}>
+        I already have an account
+      </Link>
     </form>
   );
 }

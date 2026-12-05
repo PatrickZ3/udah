@@ -1,0 +1,96 @@
+import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { NotFoundError } from "@/lib/access";
+import { db } from "@/lib/db/client";
+import { doseEvents, doseSnoozes, medications, schedules, userSettings } from "@/lib/db/schema";
+import { unitsLeft } from "@/lib/supply";
+
+// Uncached reads for Server Components (core rule 12: never cache per-user health data).
+// Every query is scoped by the caller's userId, which always comes from requireUser().
+
+export type Medication = typeof medications.$inferSelect;
+export type Schedule = typeof schedules.$inferSelect;
+export type DoseEvent = typeof doseEvents.$inferSelect;
+export type MedicationWithSchedules = Medication & { schedules: Schedule[] };
+
+export async function getSettings(userId: string) {
+  const row = await db.query.userSettings.findFirst({ where: eq(userSettings.userId, userId) });
+  // Defaults match the column defaults, in case the row is ever missing.
+  return row ?? { missedAfterMin: 120, followupAfterMin: 30, refillAlertDays: 7, soundEnabled: true };
+}
+
+/** Medications with every schedule version (old versions still own past doses). */
+export async function listMedications(
+  userId: string,
+  { archived = false }: { archived?: boolean } = {},
+): Promise<MedicationWithSchedules[]> {
+  return db.query.medications.findMany({
+    where: (m, { and, eq, isNull, isNotNull }) =>
+      and(eq(m.userId, userId), archived ? isNotNull(m.archivedAt) : isNull(m.archivedAt)),
+    with: { schedules: { orderBy: asc(schedules.timeOfDay) } },
+    orderBy: asc(medications.name),
+  });
+}
+
+export async function getMedication(userId: string, id: string): Promise<MedicationWithSchedules> {
+  const med = await db.query.medications.findFirst({
+    where: and(eq(medications.id, id), eq(medications.userId, userId)),
+    with: { schedules: { orderBy: asc(schedules.timeOfDay) } },
+  });
+  if (!med) throw new NotFoundError();
+  return med;
+}
+
+export const currentSchedules = (med: MedicationWithSchedules) => med.schedules.filter((s) => s.effectiveTo === null);
+
+/** Current schedules that haven't passed their end date: what supply is used up by. */
+export const activeSchedules = (med: MedicationWithSchedules, todayKey: string) =>
+  currentSchedules(med).filter((s) => s.endDate === null || s.endDate >= todayKey);
+
+export async function getDoseEvents(userId: string, from: Date, to: Date, scheduleIds?: string[]) {
+  if (scheduleIds?.length === 0) return [];
+  return db
+    .select()
+    .from(doseEvents)
+    .where(
+      and(
+        eq(doseEvents.userId, userId),
+        gte(doseEvents.scheduledFor, from),
+        lt(doseEvents.scheduledFor, to),
+        scheduleIds ? inArray(doseEvents.scheduleId, scheduleIds) : undefined,
+      ),
+    );
+}
+
+export async function getActiveSnoozes(userId: string, now: Date) {
+  return db
+    .select()
+    .from(doseSnoozes)
+    .where(and(eq(doseSnoozes.userId, userId), gte(doseSnoozes.snoozedUntil, now)));
+}
+
+/** Units left per medication id; null when never counted (supply is computed, core rule 1). */
+export async function getUnitsLeft(userId: string, meds: Medication[]): Promise<Map<string, number | null>> {
+  const counted = meds.filter((m) => m.supplyCountedAt !== null);
+  const result = new Map<string, number | null>(meds.map((m) => [m.id, null]));
+  if (counted.length === 0) return result;
+
+  const earliest = new Date(Math.min(...counted.map((m) => m.supplyCountedAt!.getTime())));
+  const taken = await db
+    .select({ medicationId: schedules.medicationId, takenAt: doseEvents.takenAt, quantity: schedules.quantity })
+    .from(doseEvents)
+    .innerJoin(schedules, eq(doseEvents.scheduleId, schedules.id))
+    .where(
+      and(
+        eq(doseEvents.userId, userId),
+        eq(doseEvents.status, "taken"),
+        gte(doseEvents.takenAt, earliest),
+        inArray(schedules.medicationId, counted.map((m) => m.id)),
+      ),
+    );
+
+  for (const med of counted) {
+    const events = taken.filter((t) => t.medicationId === med.id).map((t) => ({ takenAt: t.takenAt!, quantity: t.quantity }));
+    result.set(med.id, unitsLeft(med.supplyCount, med.supplyCountedAt, events));
+  }
+  return result;
+}

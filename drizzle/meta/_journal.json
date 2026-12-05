@@ -15,6 +15,13 @@
       "when": 1796429086340,
       "tag": "0001_app_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796497790929,
+      "tag": "0002_sound_enabled",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   check,
@@ -235,6 +235,7 @@ export const userSettings = pgTable("user_settings", {
   // Local to user.timezone; may wrap midnight (22:00–07:00). Both null = off.
   quietHoursStart: time("quiet_hours_start"),
   quietHoursEnd: time("quiet_hours_end"),
+  soundEnabled: boolean("sound_enabled").notNull().default(true), // success chime on "Taken"
   updatedAt: timestamptz("updated_at")
     .notNull()
     .defaultNow()
@@ -272,3 +273,9 @@ export const reminderLog = pgTable(
     index("reminder_log_user_id_idx").on(t.userId),
   ],
 );
+
+// Relations only power db.query.*.findMany({ with }); they don't change the database.
+export const medicationsRelations = relations(medications, ({ many }) => ({ schedules: many(schedules) }));
+export const schedulesRelations = relations(schedules, ({ one }) => ({
+  medication: one(medications, { fields: [schedules.medicationId], references: [medications.id] }),
+}));

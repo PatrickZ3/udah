@@ -1,0 +1,143 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { and, eq, isNull } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { z } from "zod";
+import { requireUser } from "@/lib/access";
+import { db } from "@/lib/db/client";
+import { medications, schedules } from "@/lib/db/schema";
+import { currentSchedules, getMedication, type Schedule } from "@/lib/queries";
+import { dateKeyStart } from "@/lib/schedule/expand";
+import {
+  medicationFormValues,
+  medicationInputSchema,
+  supplyCountSchema,
+  type ScheduleInput,
+} from "@/lib/validation/medication";
+
+export type FormState = { error?: string; saved?: boolean };
+
+const firstIssue = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form and try again";
+
+function scheduleRows(userId: string, medicationId: string, s: ScheduleInput, effectiveFrom: Date) {
+  return s.times.map((timeOfDay) => ({
+    userId,
+    medicationId,
+    kind: s.kind,
+    timeOfDay,
+    weekdays: s.weekdays,
+    intervalHours: s.intervalHours,
+    quantity: s.quantity,
+    startDate: s.startDate,
+    endDate: s.endDate,
+    effectiveFrom,
+  }));
+}
+
+/** True when the form describes exactly the current schedule, so no new version is needed. */
+function sameSchedule(rows: Schedule[], s: ScheduleInput): boolean {
+  if (rows.length !== s.times.length) return false;
+  const times = rows.map((r) => r.timeOfDay.slice(0, 5)).sort();
+  return (
+    times.every((t, i) => t === s.times[i]) &&
+    rows.every(
+      (r) =>
+        r.kind === s.kind &&
+        r.quantity === s.quantity &&
+        r.intervalHours === s.intervalHours &&
+        r.startDate === s.startDate &&
+        r.endDate === s.endDate &&
+        JSON.stringify(r.weekdays) === JSON.stringify(s.weekdays),
+    )
+  );
+}
+
+export async function createMedication(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const parsed = medicationInputSchema.safeParse(medicationFormValues(formData));
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const rawSupply = String(formData.get("supplyCount") ?? "").trim();
+  const supply = rawSupply ? supplyCountSchema.safeParse(rawSupply) : null;
+  if (supply && !supply.success) return { error: firstIssue(supply.error) };
+
+  const { schedule, ...fields } = parsed.data;
+  const id = randomUUID();
+  const now = new Date();
+  // Start from the start date's midnight so earlier doses today can still be logged;
+  // a future start date simply produces nothing until then.
+  const effectiveFrom = dateKeyStart(schedule.startDate, user.timezone);
+
+  await db.batch([
+    db.insert(medications).values({
+      id,
+      userId: user.id,
+      ...fields,
+      supplyCount: supply?.data ?? null,
+      supplyCountedAt: supply ? now : null,
+    }),
+    db.insert(schedules).values(scheduleRows(user.id, id, schedule, effectiveFrom)),
+  ]);
+
+  revalidatePath("/", "layout");
+  redirect(`/medications/${id}`);
+}
+
+export async function updateMedication(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const med = await getMedication(user.id, id); // throws NotFound for other users' rows
+  const parsed = medicationInputSchema.safeParse(medicationFormValues(formData));
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+
+  const { schedule, ...fields } = parsed.data;
+  const now = new Date();
+  const updateMed = db
+    .update(medications)
+    .set(fields)
+    .where(and(eq(medications.id, med.id), eq(medications.userId, user.id)));
+
+  if (sameSchedule(currentSchedules(med), schedule)) {
+    await updateMed;
+  } else {
+    // Versioned edit (decision #2): close the current rows and insert new ones, so
+    // past occurrences and their logged doses never move.
+    await db.batch([
+      updateMed,
+      db
+        .update(schedules)
+        .set({ effectiveTo: now })
+        .where(and(eq(schedules.medicationId, med.id), eq(schedules.userId, user.id), isNull(schedules.effectiveTo))),
+      db.insert(schedules).values(scheduleRows(user.id, med.id, schedule, now)),
+    ]);
+  }
+
+  revalidatePath("/", "layout");
+  redirect(`/medications/${id}`);
+}
+
+export async function setArchived(id: string, archived: boolean): Promise<void> {
+  const user = await requireUser();
+  await getMedication(user.id, id);
+  await db
+    .update(medications)
+    .set({ archivedAt: archived ? new Date() : null })
+    .where(and(eq(medications.id, id), eq(medications.userId, user.id)));
+  revalidatePath("/", "layout");
+  if (archived) redirect("/medications");
+}
+
+/** Recount or refill: both just record a new fact, "I have N now" (decision #5). */
+export async function setSupplyCount(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  await getMedication(user.id, id);
+  const parsed = supplyCountSchema.safeParse(String(formData.get("supplyCount") ?? "").trim() || undefined);
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+
+  await db
+    .update(medications)
+    .set({ supplyCount: parsed.data, supplyCountedAt: new Date() })
+    .where(and(eq(medications.id, id), eq(medications.userId, user.id)));
+  revalidatePath("/", "layout");
+  return { saved: true };
+}
