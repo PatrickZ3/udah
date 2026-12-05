@@ -14,8 +14,6 @@ const markup = (el: React.ReactElement) => renderToStaticMarkup(el).replaceAll('
 const svgs: Record<string, React.ReactElement> = {
   "app-icon.svg": <AppIcon />,
   "app-icon-mono.svg": <AppIconMono />,
-  "pwa-192.svg": <PwaIcon size={192} />,
-  "pwa-512.svg": <PwaIcon size={512} />,
   "favicon.svg": <Favicon />,
   "favicon-mono.svg": <FaviconMono />,
 };
