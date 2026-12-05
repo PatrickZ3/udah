@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scan the DIN</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#9FE1CB}a:hover{color:#C8F0E2}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #101814; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #FFFFFF; display: flex; flex-direction: column; overflow: hidden">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 8px">
+    <a href="AddMedication.dc.html" aria-label="Close scanner" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </a>
+    <span style="font-size: 17px; font-weight: 700">Scan the DIN</span>
+    <a href="ScanDin.dc.html" aria-label="Turn on flashlight" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>
+    </a>
+  </div>
+
+  <p style="margin: 4px 24px 12px; font-size: 16px; line-height: 1.4; text-align: center; color: #DCE8E3">Point your camera at the DIN on your pharmacy label or the medicine box.</p>
+
+  <div style="flex: 1; position: relative; margin: 0 16px; border-radius: 20px; overflow: hidden; background: #2A332E; display: flex; align-items: center; justify-content: center">
+    <svg width="358" height="470" viewBox="0 0 358 470" role="img" aria-label="Camera view of a pharmacy label with the DIN number inside the scan frame">
+      <rect x="40" y="70" width="278" height="330" rx="14" fill="#E9E4D6" transform="rotate(-4 179 235)"></rect>
+      <g transform="rotate(-4 179 235)" fill="#8D8878">
+        <rect x="64" y="100" width="150" height="12" rx="3"></rect>
+        <rect x="64" y="124" width="210" height="8" rx="3"></rect>
+        <rect x="64" y="140" width="180" height="8" rx="3"></rect>
+        <rect x="64" y="164" width="120" height="16" rx="3" fill="#4A463C"></rect>
+        <rect x="64" y="190" width="200" height="8" rx="3"></rect>
+        <rect x="64" y="300" width="230" height="8" rx="3"></rect>
+        <rect x="64" y="316" width="170" height="8" rx="3"></rect>
+        <rect x="64" y="340" width="90" height="26" rx="2" fill="#4A463C"></rect>
+        <text x="72" y="254" font-family="ui-monospace, monospace" font-size="19" font-weight="700" fill="#2A2720">DIN 0XXXXXXX</text>
+      </g>
+      <rect x="44" y="222" width="270" height="56" rx="12" fill="none" stroke="#5DCAA5" stroke-width="3"></rect>
+    </svg>
+    <span style="position: absolute; top: 16px; left: 50%; transform: translateX(-50%); background: rgba(16,24,20,0.8); padding: 8px 14px; border-radius: 16px; font-size: 14px; font-weight: 700; color: #9FE1CB; white-space: nowrap">DIN found · hold still</span>
+  </div>
+
+  <div style="padding: 18px 24px 26px; display: flex; flex-direction: column; align-items: center; gap: 12px">
+    <a href="ScanConfirm.dc.html" aria-label="Take photo" style="width: 76px; height: 76px; border-radius: 38px; border: 4px solid #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <span style="width: 60px; height: 60px; border-radius: 30px; background: #FFFFFF"></span>
+    </a>
+    <a href="AddMedication.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 700">Type the DIN instead</a>
+    <span style="font-size: 13px; color: #B8C7C0; text-align: center; line-height: 1.4">The photo is read on this phone and deleted right away. It's never uploaded.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

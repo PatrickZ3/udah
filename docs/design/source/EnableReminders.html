@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Turn on reminders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-direction: column; overflow: hidden">
+  <div style="flex: 1; overflow-y: auto; padding: 28px 22px 16px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 14px; color: #4A5852; font-weight: 700">Step 2 of 2</span>
+      <h1 style="margin: 0; font-size: 28px; line-height: 1.15">Let Udah? check in at dose time</h1>
+      <p style="margin: 0; font-size: 16px; color: #3E4B45; line-height: 1.45">You'll get one reminder per dose, and one follow-up only if you haven't logged it 30 minutes later.</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 13px; font-weight: 700; color: #4A5852; letter-spacing: 0.04em">PREVIEW</span>
+      <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; gap: 10px; align-items: center">
+          <span style="width: 40px; height: 40px; border-radius: 11px; background: #0F5E4F; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+            <dc-import name="Cek" mood="udah" size="{{ 36 }}" hint-size="36px,36px"></dc-import>
+          </span>
+          <div style="display: flex; flex-direction: column">
+            <span style="font-size: 15px; font-weight: 700">Udah?</span>
+            <span style="font-size: 14px; color: #3E4B45">Time for your 8 PM medications</span>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <span style="height: 40px; border-radius: 10px; background: #E3F0EB; color: #0A4439; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">Taken</span>
+          <span style="height: 40px; border-radius: 10px; background: #EEF1EE; color: #15221D; font-size: 15px; display: flex; align-items: center; justify-content: center">Snooze 10 min</span>
+        </div>
+      </div>
+      <span style="font-size: 13px; color: #4A5852">Drug names never show on your lock screen.</span>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <span style="font-size: 16px; font-weight: 700">On an iPhone? One extra step</span>
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <div style="display: flex; gap: 12px; align-items: flex-start">
+          <span style="width: 28px; height: 28px; border-radius: 14px; background: #E3F0EB; color: #0A4439; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{s.n}}</span>
+          <span style="font-size: 15px; line-height: 1.4; padding-top: 3px">{{s.text}}</span>
+        </div>
+      </sc-for>
+      <span style="font-size: 13px; color: #4A5852; line-height: 1.4">Android, Windows and Mac browsers can turn reminders on right here.</span>
+    </div>
+  </div>
+
+  <div style="padding: 12px 22px 24px; background: #FFFFFF; border-top: 1px solid #E3E7E2; display: flex; flex-direction: column; gap: 8px">
+    <a href="Main.dc.html" style="height: 54px; border-radius: 14px; background: #0F5E4F; color: #FFFFFF; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Turn on reminders</a>
+    <a href="Main.dc.html" style="height: 44px; display: flex; align-items: center; justify-content: center; font-size: 15px">Not now, I'll check the app myself</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      steps: [
+        { n: '1', text: 'Open this page in Safari.' },
+        { n: '2', text: 'Tap Share, then Add to Home Screen.' },
+        { n: '3', text: 'Open Udah? from your Home Screen and tap Turn on reminders.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

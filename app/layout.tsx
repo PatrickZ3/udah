@@ -22,10 +22,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${atkinson.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         {children}
-        {/* Must stay visible on every screen (CLAUDE.md: not medical software). */}
-        <footer className="px-5 py-4 text-center text-muted-foreground">
-          Udah? records what you report. It isn&apos;t medical advice.
-        </footer>
       </body>
     </html>
   );

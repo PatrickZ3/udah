@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cek in the app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1000px; height: 640px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; padding: 36px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+
+  <section style="display: flex; flex-direction: column; gap: 14px">
+    <h2 style="margin: 0; font-size: 20px">App icon</h2>
+    <div style="display: flex; align-items: flex-end; gap: 16px">
+      <span style="width: 132px; height: 132px; border-radius: 30px; background: #0F5E4F; display: flex; align-items: center; justify-content: center">
+        <dc-import name="Cek" mood="hello" size="{{ 116 }}" hint-size="116px,116px"></dc-import>
+      </span>
+      <span style="width: 64px; height: 64px; border-radius: 15px; background: #0F5E4F; display: flex; align-items: center; justify-content: center">
+        <dc-import name="Cek" mood="hello" size="{{ 56 }}" hint-size="56px,56px"></dc-import>
+      </span>
+      <span style="width: 36px; height: 36px; border-radius: 9px; background: #0F5E4F; display: flex; align-items: center; justify-content: center">
+        <dc-import name="Cek" mood="hello" size="{{ 32 }}" hint-size="32px,32px"></dc-import>
+      </span>
+    </div>
+    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #3E4B45">Cek on brand teal. This is the Home Screen icon in the PWA manifest and the browser tab icon. Check it still reads at 32 px; if not, crop to just the head.</p>
+
+    <h2 style="margin: 8px 0 0; font-size: 20px">Rules for Cek</h2>
+    <ul style="margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; color: #2A3A33">
+      <li>Checks in; never scolds or guilt-trips.</li>
+      <li>Never says drug names in notifications.</li>
+      <li>One mood per screen, and always with words, never mood alone.</li>
+      <li>Stays out of serious moments (severe side effects, warnings).</li>
+    </ul>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 14px">
+    <h2 style="margin: 0; font-size: 20px">Missed-dose check-in</h2>
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; gap: 12px; align-items: center">
+        <dc-import name="Cek" mood="missed" size="{{ 72 }}" hint-size="72px,72px"></dc-import>
+        <span style="font-size: 16px; line-height: 1.4">Yesterday's 8 PM dose wasn't logged. Did you take it?</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <button style="height: 48px; border-radius: 12px; border: none; background: #0F5E4F; color: #FFFFFF; font-size: 15px; font-weight: 700">I took it</button>
+        <button style="height: 48px; border-radius: 12px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 15px">I missed it</button>
+      </div>
+      <span style="font-size: 13px; color: #4A5852; line-height: 1.4">Either answer is fine. It just keeps your report honest.</span>
+    </div>
+    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #3E4B45">Shows at the top of Today the next morning for any dose that stayed unconfirmed. "I took it" logs it with the real time; "I missed it" asks for a reason.</p>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-size: 20px">What Cek says</h2>
+    <sc-for list="{{lines}}" as="l" hint-placeholder-count="4">
+      <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px; align-items: center">
+        <dc-import name="Cek" mood="{{l.mood}}" size="{{ 52 }}" hint-size="52px,52px"></dc-import>
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 12px; font-weight: 700; color: #4A5852; letter-spacing: 0.04em">{{l.when}}</span>
+          <span style="font-size: 15px; line-height: 1.35">{{l.text}}</span>
+        </div>
+      </div>
+    </sc-for>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      lines: [
+        { mood: 'udah', when: 'REMINDER', text: 'Udah? Time for your 8 PM medications.' },
+        { mood: 'udah', when: 'FOLLOW-UP, 30 MIN LATER', text: 'Cek, cek. Still need to log your 8 PM meds?' },
+        { mood: 'taken', when: 'ALL DONE (IN APP)', text: 'Semua beres! Every dose is done today.' },
+        { mood: 'sleepy', when: 'QUIET HOURS', text: 'Resting until 7 AM. No reminders before then.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

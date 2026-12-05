@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Medication detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-direction: column; overflow: hidden">
+  <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 4px">
+    <a href="Medications.dc.html" aria-label="Back to medications" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15221D" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <a href="AddMedication.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; font-size: 16px; font-weight: 700">Edit</a>
+  </div>
+
+  <div style="flex: 1; overflow-y: auto; padding: 0 20px 24px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 style="margin: 0; font-size: 28px">Metformin 500 mg</h1>
+      <span style="font-size: 15px; color: #4A5852">Blood sugar · 1 tablet with food</span>
+      <div style="display: flex; gap: 8px; margin-top: 6px">
+        <span style="height: 32px; padding: 0 12px; border-radius: 16px; background: #E4EEF8; font-size: 14px; font-weight: 700; display: flex; align-items: center">8:00 AM</span>
+        <span style="height: 32px; padding: 0 12px; border-radius: 16px; background: #E4EEF8; font-size: 14px; font-weight: 700; display: flex; align-items: center">8:00 PM</span>
+      </div>
+      <a href="DrugInfo.dc.html" style="align-self: flex-start; min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg>About this drug</a>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 22px; font-weight: 700">89%</span>
+        <span style="font-size: 12px; color: #4A5852">taken, 30 days</span>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 22px; font-weight: 700">21</span>
+        <span style="font-size: 12px; color: #4A5852">days of pills left</span>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 22px; font-weight: 700">2</span>
+        <span style="font-size: 12px; color: #4A5852">refills left</span>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 16px">Last 14 days</h2>
+      <div style="display: flex; gap: 10px">
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #4A5852; padding-top: 1px">
+          <span style="height: 16px; line-height: 16px">AM</span>
+          <span style="height: 16px; line-height: 16px">PM</span>
+        </div>
+        <div style="flex: 1; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px" role="img" aria-label="27 of 28 doses logged; 2 evening doses skipped, 1 missed">
+          <sc-for list="{{days}}" as="d" hint-placeholder-count="14">
+            <div style="display: flex; flex-direction: column; gap: 6px; align-items: center">
+              <span style="width: 16px; height: 16px; box-sizing: border-box; border-radius: 8px; background: {{d.amFill}}; border: 2px solid {{d.amLine}}"></span>
+              <span style="width: 16px; height: 16px; box-sizing: border-box; border-radius: 8px; background: {{d.pmFill}}; border: 2px solid {{d.pmLine}}"></span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div style="display: flex; gap: 14px; font-size: 12px; color: #3E4B45; flex-wrap: wrap">
+        <span style="display: flex; align-items: center; gap: 5px"><span style="width: 12px; height: 12px; border-radius: 6px; background: #0F5E4F"></span>Taken</span>
+        <span style="display: flex; align-items: center; gap: 5px"><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 6px; border: 2px solid #8D9994"></span>Skipped</span>
+        <span style="display: flex; align-items: center; gap: 5px"><span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 6px; border: 2px solid #C2410C; background: #FDF1E1"></span>Missed</span>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 2px">
+      <h2 style="margin: 0 0 6px; font-size: 16px">Recent log</h2>
+      <sc-for list="{{log}}" as="l" hint-placeholder-count="4">
+        <div style="display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #EEF1EE">
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px">{{l.when}}</span>
+            <span style="font-size: 13px; color: #4A5852">{{l.note}}</span>
+          </div>
+          <span style="font-size: 14px; font-weight: 700; color: {{l.color}}">{{l.status}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <button style="height: 48px; border-radius: 12px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 15px">I refilled it</button>
+      <button style="height: 48px; border-radius: 12px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 15px">Stop taking</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = {
+      t: { fill: '#0F5E4F', line: '#0F5E4F' },
+      s: { fill: '#FFFFFF', line: '#8D9994' },
+      m: { fill: '#FDF1E1', line: '#C2410C' }
+    };
+    const pm = ['t','t','t','s','t','t','t','t','m','t','t','s','t','t'];
+    const days = pm.map((p) => ({ amFill: st.t.fill, amLine: st.t.line, pmFill: st[p].fill, pmLine: st[p].line }));
+    return {
+      days,
+      log: [
+        { when: 'Today, 8:04 AM', note: 'From the notification', status: 'Taken', color: '#0F5E4F' },
+        { when: 'Yesterday, 8:00 PM', note: 'Skipped: felt nauseous', status: 'Skipped', color: '#3E4B45' },
+        { when: 'Yesterday, 8:02 AM', note: 'In the app', status: 'Taken', color: '#0F5E4F' },
+        { when: 'Nov 25, 8:00 PM', note: 'No log after 2 hours', status: 'Missed', color: '#9A3412' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

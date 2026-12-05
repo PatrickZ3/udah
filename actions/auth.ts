@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { safePath } from "@/lib/url";
 import { timeZoneSchema } from "@/lib/validation/timezone";
 
 export type AuthFormState = { error?: string };
@@ -57,7 +58,8 @@ export async function signIn(_prev: AuthFormState, formData: FormData): Promise<
     if (e instanceof APIError) return { error: "Email or password is incorrect" };
     throw e;
   }
-  redirect("/");
+  // Only same-site paths, so ?next= can't be used to bounce people to another site.
+  redirect(safePath(formData.get("next")) ?? "/");
 }
 
 export async function signOut(): Promise<void> {

@@ -25,6 +25,8 @@ const env = serverEnv();
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
+  // Only this deployment's own URL (Vercel gives every deployment one); see lib/env.ts.
+  trustedOrigins: env.TRUSTED_ORIGINS,
   database: drizzleAdapter(db, { provider: "pg", schema }),
   emailAndPassword: {
     enabled: true,

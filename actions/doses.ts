@@ -1,0 +1,125 @@
+"use server";
+
+import { TZDate } from "@date-fns/tz";
+import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireUser } from "@/lib/access";
+import { db } from "@/lib/db/client";
+import { doseEvents, doseSnoozes } from "@/lib/db/schema";
+import { loadOccurrence } from "@/lib/occurrence";
+import { canLogAt } from "@/lib/schedule/status";
+import { SKIP_REASONS, SNOOZE_MINUTES } from "@/lib/validation/dose";
+
+// Actions return results instead of redirecting: the client shows the toast / Undo and
+// closes the modal, so the same actions work from any page and any future (v0) UI.
+export type DoseFormState = { error?: string; saved?: { status: "taken" | "skipped"; wasNew: boolean } };
+
+function upsertEvent(row: typeof doseEvents.$inferInsert) {
+  // The occurrence is the primary key, so logging twice just updates (never a blind insert).
+  return db
+    .insert(doseEvents)
+    .values(row)
+    .onConflictDoUpdate({
+      target: [doseEvents.scheduleId, doseEvents.scheduledFor],
+      set: { status: row.status, takenAt: row.takenAt ?? null, skipReason: row.skipReason ?? null, updatedAt: new Date() },
+    });
+}
+
+function done() {
+  revalidatePath("/", "layout");
+}
+
+/** One tap on Today: taken, now. Returns false for a stale tap (more than 1 h early). */
+export async function takeNow(occurrenceId: string): Promise<boolean> {
+  const user = await requireUser();
+  const { schedule, scheduledFor } = await loadOccurrence(user.id, user.timezone, occurrenceId);
+  const now = new Date();
+  if (!canLogAt(scheduledFor, now)) return false;
+  await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt: now });
+  await clearSnooze(schedule.id, scheduledFor);
+  done();
+  return true;
+}
+
+// Logging settles the dose, so any pending snooze ping is no longer wanted.
+function clearSnooze(scheduleId: string, scheduledFor: Date) {
+  return db.delete(doseSnoozes).where(and(eq(doseSnoozes.scheduleId, scheduleId), eq(doseSnoozes.scheduledFor, scheduledFor)));
+}
+
+const logSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("taken"),
+    when: z.enum(["now", "scheduled", "other"]),
+    takenAtLocal: z.string().optional(), // <input type="datetime-local">, in the user's zone
+  }),
+  z.object({
+    status: z.literal("skipped"),
+    skipReason: z.enum(SKIP_REASONS, "Pick a reason"),
+  }),
+]);
+
+/** "2026-12-04T08:15" in the user's zone → instant. */
+function parseLocalDateTime(value: string, timeZone: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number);
+  return new Date(new TZDate(y, mo - 1, d, h, mi, timeZone).getTime());
+}
+
+export async function logDose(occurrenceId: string, _prev: DoseFormState, formData: FormData): Promise<DoseFormState> {
+  const user = await requireUser();
+  const { schedule, scheduledFor } = await loadOccurrence(user.id, user.timezone, occurrenceId);
+  const now = new Date();
+  if (!canLogAt(scheduledFor, now)) return { error: "You can log a dose from 1 hour before it's due." };
+
+  const parsed = logSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Choose taken or skipped" };
+  const input = parsed.data;
+  const existing = await db.query.doseEvents.findFirst({
+    columns: { status: true },
+    where: and(eq(doseEvents.userId, user.id), eq(doseEvents.scheduleId, schedule.id), eq(doseEvents.scheduledFor, scheduledFor)),
+  });
+
+  if (input.status === "skipped") {
+    await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "skipped", skipReason: input.skipReason });
+  } else {
+    let takenAt = input.when === "scheduled" ? scheduledFor : now;
+    if (input.when === "other") {
+      const t = parseLocalDateTime(input.takenAtLocal ?? "", user.timezone);
+      if (!t) return { error: "Enter the time you took it" };
+      if (t > now) return { error: "That time is in the future" };
+      if (!canLogAt(scheduledFor, t)) return { error: "That's more than 1 hour before the dose was due" };
+      takenAt = t;
+    }
+    await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt });
+  }
+  await clearSnooze(schedule.id, scheduledFor);
+  done();
+  return { saved: { status: input.status, wasNew: !existing } };
+}
+
+/** Snooze never writes dose_events; the dose stays unconfirmed (decision #4 / A). */
+export async function snoozeDose(occurrenceId: string, minutes: number): Promise<void> {
+  const user = await requireUser();
+  if (!SNOOZE_MINUTES.includes(minutes as (typeof SNOOZE_MINUTES)[number])) throw new Error("Invalid snooze");
+  const { schedule, scheduledFor } = await loadOccurrence(user.id, user.timezone, occurrenceId);
+  const snoozedUntil = new Date(Date.now() + minutes * 60_000);
+  await db
+    .insert(doseSnoozes)
+    .values({ userId: user.id, scheduleId: schedule.id, scheduledFor, snoozedUntil })
+    .onConflictDoUpdate({ target: [doseSnoozes.scheduleId, doseSnoozes.scheduledFor], set: { snoozedUntil } });
+  done();
+}
+
+/** Undo (toast) or "Remove this record": the dose goes back to unconfirmed / missed. */
+export async function clearDose(occurrenceId: string): Promise<void> {
+  const user = await requireUser();
+  const { schedule, scheduledFor } = await loadOccurrence(user.id, user.timezone, occurrenceId);
+  await db
+    .delete(doseEvents)
+    .where(
+      and(eq(doseEvents.userId, user.id), eq(doseEvents.scheduleId, schedule.id), eq(doseEvents.scheduledFor, scheduledFor)),
+    );
+  done();
+}

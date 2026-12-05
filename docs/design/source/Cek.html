@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cek mascot component</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: {{px}}; height: {{px}}; display: flex; align-items: center; justify-content: center">
+<svg width="100%" height="100%" viewBox="0 0 240 240" role="img" aria-label="{{label}}">
+<path d="M138 186 C 172 210, 210 192, 200 160 C 193 138, 168 146, 176 164" fill="none" stroke="#4FA683" stroke-width="14" stroke-linecap="round"></path>
+<path d="M100 140 L70 122 M140 140 L170 122 M102 178 L78 194 M138 178 L162 194" stroke="#7FC4A8" stroke-width="15" stroke-linecap="round"></path>
+<circle cx="70" cy="122" r="9" fill="#4FA683"></circle><circle cx="58" cy="112" r="5" fill="#4FA683"></circle><circle cx="55" cy="124" r="5" fill="#4FA683"></circle><circle cx="61" cy="135" r="5" fill="#4FA683"></circle>
+<circle cx="170" cy="122" r="9" fill="#4FA683"></circle><circle cx="182" cy="112" r="5" fill="#4FA683"></circle><circle cx="185" cy="124" r="5" fill="#4FA683"></circle><circle cx="179" cy="135" r="5" fill="#4FA683"></circle>
+<circle cx="78" cy="194" r="9" fill="#4FA683"></circle><circle cx="66" cy="188" r="5" fill="#4FA683"></circle><circle cx="64" cy="200" r="5" fill="#4FA683"></circle><circle cx="72" cy="208" r="5" fill="#4FA683"></circle>
+<circle cx="162" cy="194" r="9" fill="#4FA683"></circle><circle cx="174" cy="188" r="5" fill="#4FA683"></circle><circle cx="176" cy="200" r="5" fill="#4FA683"></circle><circle cx="168" cy="208" r="5" fill="#4FA683"></circle>
+<ellipse cx="120" cy="160" rx="38" ry="42" fill="#7FC4A8"></ellipse>
+<ellipse cx="120" cy="167" rx="22" ry="26" fill="#E3F4EC"></ellipse>
+<circle cx="120" cy="96" r="52" fill="#7FC4A8"></circle>
+<circle cx="90" cy="62" r="5" fill="#4FA683"></circle><circle cx="150" cy="66" r="4" fill="#4FA683"></circle><circle cx="138" cy="50" r="3" fill="#4FA683"></circle>
+<ellipse cx="88" cy="114" rx="9" ry="5" fill="#F4A7A0" opacity="0.8"></ellipse><ellipse cx="152" cy="114" rx="9" ry="5" fill="#F4A7A0" opacity="0.8"></ellipse>
+<circle cx="100" cy="92" r="15" fill="#FFFFFF" opacity="{{sclera}}"></circle><circle cx="140" cy="92" r="15" fill="#FFFFFF" opacity="{{sclera}}"></circle>
+<path d="{{eyes}}" fill="{{eyesFill}}" stroke="{{eyesStroke}}" stroke-width="4" stroke-linecap="round"></path>
+<path d="{{mouth}}" fill="{{mouthFill}}" stroke="{{mouthStroke}}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+<path d="{{extra}}" fill="none" stroke="#15221D" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mood":{"editor":"enum","options":["hello","udah","taken","sleepy","missed"],"default":"hello"},"size":{"editor":"int","default":240,"min":24,"max":480},"$preview":{"width":240,"height":240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ink = '#15221D';
+    const open = 'M93 94a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M133 94a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', happy = 'M90 94q10 -12 20 0M130 94q10 -12 20 0', sleepy = 'M90 95h20M130 95h20';
+    const faces = {
+      hello:  { eyes: open, eyesFill: ink, eyesStroke: 'none', sclera: 1, mouth: 'M106 116q14 14 28 0', mouthFill: 'none', mouthStroke: ink, extra: '', label: 'Cek the gecko, smiling' },
+      udah:   { eyes: open, eyesFill: ink, eyesStroke: 'none', sclera: 1, mouth: 'M114 120a6 6 0 1 0 12 0a6 6 0 1 0 -12 0', mouthFill: ink, mouthStroke: 'none', extra: '', label: 'Cek the gecko, asking if you have taken your medicine' },
+      taken:  { eyes: happy, eyesFill: 'none', eyesStroke: ink, sclera: 0, mouth: 'M104 114q16 22 32 0z', mouthFill: ink, mouthStroke: 'none', extra: '', label: 'Cek the gecko, celebrating' },
+      sleepy: { eyes: sleepy, eyesFill: 'none', eyesStroke: ink, sclera: 0, mouth: 'M106 116q14 14 28 0', mouthFill: 'none', mouthStroke: ink, extra: 'M172 40h14l-14 14h14M194 20h10l-10 10h10', label: 'Cek the gecko, asleep' },
+      missed: { eyes: open, eyesFill: ink, eyesStroke: 'none', sclera: 1, mouth: 'M108 124q12 -9 24 0', mouthFill: 'none', mouthStroke: ink, extra: 'M86 70l22 7M154 70l-22 7', label: 'Cek the gecko, gently concerned' }
+    };
+    const face = faces[this.props.mood] || faces.hello;
+    const size = Number(this.props.size ?? 240);
+    return Object.assign({}, face, { px: size + 'px' });
+  }
+}
+</script>
+</body>
+</html>

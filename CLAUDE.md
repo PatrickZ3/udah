@@ -8,6 +8,8 @@ Personal medication tracker, built as a **web app** (no App Store / Play Store).
 
 Design reference: 15 mockup screens (Today, Log a dose, My medications, Add medication, Insights, Doctor report, desktop Today, Welcome + sign in, Turn on reminders, Medication detail, Settings, Drug details, Pharmacies near you, Scan the DIN, Is this your medication?). Notifications read like the family question, e.g. "Udah? Time for your 8 PM medications"; never put drug names in them. The full proposal lives outside this repo; summarise any decision that changes it in `docs/`.
 
+Design source of truth: docs/design/ — check it before building any screen.
+
 ## Scope rules
 
 - **In MVP:** F1 meds + schedules · F2 Today view · F3 one-tap logging (taken / skipped / snooze) · F4 skip reasons · F5 side-effect log · F6 supply + refill alert · F7 web push reminders + one follow-up · F8 insights · F10 accessibility · F11 drug details from Health Canada's Drug Product Database (also auto-fills Add medication) · F12 doctor report (PDF / print).
@@ -32,7 +34,11 @@ Build one version at a time. Each one must work end to end before the next start
 - V1 step 1 (foundations) done: `.env.example`, `lib/env.ts`, shadcn/ui, Atkinson Hyperlegible Next, Vitest + test-DB guard.
 - V1 step 2 (DB + auth) done: Better Auth tables migrated to dev + test branches, sign-up/in/out via Server Actions, `proxy.ts` optimistic redirect, `lib/access.ts`.
 - V1 step 3 (schema + seed) done: app tables in `lib/db/schema.ts` (migration `0001_app_tables`) on dev + test, `user_settings` row created on sign-up, `scripts/seed.ts` (demo@udah.test), DB-backed authorization tests on the test branch.
-- Next step: V1 step 4, pure schedule logic.
+- V1 step 4 (pure schedule logic) done: `lib/schedule/expand.ts` (3 recurrence types, versions, wall-clock DST), `lib/schedule/status.ts`, `lib/supply.ts`, unit tests incl. America/Toronto DST. Decisions in `docs/decisions.md` H.
+- V1 steps 5–7 done: medications list / add / edit (versioned) / archive / detail with 14-day history + recent log; Today (time slots, "From yesterday", refill alerts, Cek); Log a dose (taken now / at scheduled time / other time, skip reasons, snooze, remove record); recount/refill. DB-backed action tests incl. A-can't-touch-B. Decisions in `docs/decisions.md` I.
+- Design pass done: tokens from `docs/design/tokens.md` in `app/globals.css` (named Tailwind colours such as `bg-primary-soft`, `text-ink-muted`, `rounded-card`); built screens restyled to the mockups; Cek drawn from `docs/design/source/Cek.html`.
+- V1 feedback round done: Taken chime + check animation + Undo toast, sound switch on a minimal `/settings` (`user_settings.sound_enabled`, migration `0002`), dose and Add medication as URL-driven modals (`?dose=`, `?add=1`), `?next=` after sign-in. Decisions B (updated) and J.
+- Next step: V1 step 8, PWA + push subscribe.
 
 ## Stack
 
@@ -69,15 +75,14 @@ npx drizzle-kit migrate    # apply migrations to DATABASE_URL
 npx tsx scripts/seed.ts    # synthetic demo patient + 30 days of history
 ```
 
-Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse to run unless it's set and differs from `DATABASE_URL`), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` (`mailto:` address), `REMINDER_TOKEN_SECRET` (HMAC for notification quick-log), `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Never commit `.env*` files except `.env.example`.
+Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse to run unless it's set and differs from `DATABASE_URL`), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` (`mailto:` address), `REMINDER_TOKEN_SECRET` (HMAC for notification quick-log), `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Never commit `.env*` files except `.env.example`. Which values go where (local / Vercel Preview / Production) and the safety rules: `docs/deployment.md`. On Vercel, `BETTER_AUTH_URL` is derived from Vercel's system vars (`lib/env.ts`).
 
 ## Folder layout
 
 ```
 app/(auth)/...                 sign-in, sign-up
 app/(app)/page.tsx             Today
-app/(app)/doses/[occurrenceId] Log a dose
-app/(app)/medications/...      list, new, [id]
+app/(app)/medications/...      list, [id], [id]/edit (Add medication is a modal: ?add=1)
 app/(app)/insights             Insights
 app/(app)/report               Doctor report preview
 app/(app)/drugs/[din]          Drug details (Health Canada data)
@@ -88,10 +93,11 @@ app/(app)/settings             reminders, devices, follow-up timing, quiet hours
 app/api/auth/[...all]          Better Auth
 app/api/push/subscribe         save push subscription
 app/api/cron/reminders         QStash target (verify signature)
-app/api/doses/quick-log        notification Taken / Snooze
+app/api/doses/quick-log        notification Taken / Snooze (a tap opens /?dose=<occurrenceId>, the dose modal)
 app/api/report/pdf             PDF download
 app/sw.ts, app/manifest.ts     PWA
-actions/                       Server Actions (mutations)
+actions/                       Server Actions (mutations; return results, no redirects for doses)
+hooks/                         client behaviour (use-take-dose, use-url-modal), kept apart from markup
 components/                    UI components
 lib/db/schema.ts, client.ts
 lib/auth.ts, auth-client.ts, access.ts
@@ -116,7 +122,7 @@ Tables: Better Auth tables (`user` gets a `timezone` IANA field, plus `isAnonymo
 - **Supply:** `supply_count` + `supply_counted_at` are facts, reset on recount or refill. Units left = count − sum of `taken` quantities since then. Skipped doses don't reduce supply.
 - `dose_events` has a unique key on `(schedule_id, scheduled_for)`. Always **upsert**, never a blind insert. It stores `taken_at` (what the user reports) separately from `scheduled_for`. Past occurrences can be logged late; doses can't be logged more than 1 h before they're due.
 - **Snooze** never writes `dose_events`; the dose stays unconfirmed. `dose_snoozes.snoozed_until` (unique on `(schedule_id, scheduled_for)`, upserted) tells the dispatcher to send one ping, which replaces the follow-up.
-- Occurrence IDs in URLs: `{scheduleId}_{UTC epoch seconds}`, validated on the server.
+- Occurrence IDs in URLs: `{scheduleId}_{UTC epoch seconds}` as `?dose=<id>` (opens the dose modal), validated on the server.
 - **Demo users** (Better Auth `anonymous` plugin) are deleted with all their data once `demo_expires_at` (24 h) has passed. `demo_signups` stores an HMAC of the IP, never the raw IP. Limits: 5 per IP per hour, 100 per day.
 - Every table with user data has `user_id`. Archive medications (`archived_at`); never hard-delete them.
 - Store all timestamps as `timestamptz` in UTC. Keep the user's IANA timezone and do schedule maths in that zone.

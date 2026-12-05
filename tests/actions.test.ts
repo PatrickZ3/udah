@@ -1,0 +1,184 @@
+import { TZDate } from "@date-fns/tz";
+import { eq, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/lib/db/client";
+import * as s from "@/lib/db/schema";
+import { occurrenceId } from "@/lib/schedule/expand";
+
+// Runs the real Server Actions against the Neon test branch; only the session and
+// Next's navigation/caching helpers are faked.
+const session = vi.hoisted(() => ({ user: { id: "a", timezone: "America/Toronto" } }));
+vi.mock("@/lib/access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/access")>()),
+  requireUser: async () => session.user,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
+}));
+
+const { takeNow, logDose, snoozeDose, clearDose } = await import("@/actions/doses");
+const { setSoundEnabled } = await import("@/actions/settings");
+const { createMedication, updateMedication } = await import("@/actions/medications");
+
+const as = (id: string) => (session.user = { id, timezone: "America/Toronto" });
+
+async function userWithSchedule(id: string) {
+  const medicationId = crypto.randomUUID();
+  const scheduleId = crypto.randomUUID();
+  await db.batch([
+    db.insert(s.user).values({ id, name: id, email: `${id}@udah.test`, timezone: "America/Toronto" }),
+    db.insert(s.userSettings).values({ userId: id }),
+    db.insert(s.medications).values({ id: medicationId, userId: id, name: "Test med" }),
+    db.insert(s.schedules).values({
+      id: scheduleId,
+      userId: id,
+      medicationId,
+      kind: "daily",
+      timeOfDay: "08:00",
+      quantity: 1,
+      startDate: "2026-01-01",
+      effectiveFrom: new Date("2026-01-01T05:00:00Z"),
+    }),
+  ]);
+  return { medicationId, scheduleId };
+}
+
+const yesterday8am = () => {
+  const today = new TZDate(Date.now(), "America/Toronto");
+  return new Date(new TZDate(today.getFullYear(), today.getMonth(), today.getDate() - 1, 8, 0, "America/Toronto").getTime());
+};
+
+const form = (fields: Record<string, string | string[]>) => {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) for (const x of [v].flat()) fd.append(k, x);
+  return fd;
+};
+
+beforeEach(async () => {
+  if (!process.env.DATABASE_URL_TEST || process.env.DATABASE_URL !== process.env.DATABASE_URL_TEST) {
+    throw new Error("Refusing to truncate: DATABASE_URL is not the test database.");
+  }
+  await db.execute(sql`truncate table "user" cascade`);
+});
+
+describe("dose actions", () => {
+  it("one-tap Taken upserts: tapping twice leaves one row", async () => {
+    const { scheduleId } = await userWithSchedule("a");
+    const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
+    as("a");
+    expect(await takeNow(id)).toBe(true);
+    expect(await takeNow(id)).toBe(true);
+    const rows = await db.select().from(s.doseEvents);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("taken");
+  });
+
+  it("A cannot log B's dose", async () => {
+    await userWithSchedule("a");
+    const b = await userWithSchedule("b");
+    as("a");
+    await expect(takeNow(occurrenceId({ scheduleId: b.scheduleId, scheduledFor: yesterday8am() }))).rejects.toThrow("Not found");
+    expect(await db.$count(s.doseEvents)).toBe(0);
+  });
+
+  it("rejects a time that isn't a real occurrence", async () => {
+    const { scheduleId } = await userWithSchedule("a");
+    as("a");
+    const fake = new Date(yesterday8am().getTime() + 60_000);
+    await expect(takeNow(occurrenceId({ scheduleId, scheduledFor: fake }))).rejects.toThrow("Not found");
+  });
+
+  it("skip needs a reason, then records it", async () => {
+    const { scheduleId } = await userWithSchedule("a");
+    const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
+    as("a");
+    expect(await logDose(id, {}, form({ status: "skipped" }))).toHaveProperty("error");
+    expect(await logDose(id, {}, form({ status: "skipped", skipReason: "Forgot" }))).toEqual({ saved: { status: "skipped", wasNew: true } });
+    // Changing an existing record is not "new", so the UI offers no Undo for it.
+    expect(await logDose(id, {}, form({ status: "skipped", skipReason: "Ran out" }))).toEqual({ saved: { status: "skipped", wasNew: false } });
+    const [row] = await db.select().from(s.doseEvents);
+    expect(row).toMatchObject({ status: "skipped", skipReason: "Ran out", takenAt: null });
+  });
+
+  it("snooze writes a snooze, never a dose event", async () => {
+    const { scheduleId } = await userWithSchedule("a");
+    as("a");
+    await snoozeDose(occurrenceId({ scheduleId, scheduledFor: yesterday8am() }), 30);
+    expect(await db.$count(s.doseSnoozes)).toBe(1);
+    expect(await db.$count(s.doseEvents)).toBe(0);
+  });
+});
+
+describe("undo and settings", () => {
+  it("Undo after one-tap Taken leaves no record (back to not logged)", async () => {
+    const { scheduleId } = await userWithSchedule("a");
+    const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
+    as("a");
+    await takeNow(id);
+    await clearDose(id);
+    expect(await db.$count(s.doseEvents)).toBe(0);
+  });
+
+  it("A cannot undo B's dose", async () => {
+    await userWithSchedule("a");
+    const b = await userWithSchedule("b");
+    const id = occurrenceId({ scheduleId: b.scheduleId, scheduledFor: yesterday8am() });
+    as("b");
+    await takeNow(id);
+    as("a");
+    await expect(clearDose(id)).rejects.toThrow("Not found");
+    expect(await db.$count(s.doseEvents)).toBe(1);
+  });
+
+  it("the sound switch only changes the caller's settings", async () => {
+    await userWithSchedule("a");
+    await userWithSchedule("b");
+    as("a");
+    await setSoundEnabled(false);
+    const rows = await db.select({ userId: s.userSettings.userId, on: s.userSettings.soundEnabled }).from(s.userSettings);
+    expect(Object.fromEntries(rows.map((r) => [r.userId, r.on]))).toEqual({ a: false, b: true });
+  });
+});
+
+describe("medication actions", () => {
+  const medForm = (time: string) =>
+    form({ name: "Test med", unit: "tablet", kind: "daily", times: [time], quantity: "1", startDate: "2026-01-01", endDate: "" });
+
+  it("a schedule edit closes the old version; an unchanged save doesn't", async () => {
+    const { medicationId } = await userWithSchedule("a");
+    as("a");
+    await expect(updateMedication(medicationId, {}, medForm("08:00"))).rejects.toThrow("REDIRECT");
+    expect(await db.$count(s.schedules)).toBe(1);
+
+    await expect(updateMedication(medicationId, {}, medForm("09:00"))).rejects.toThrow("REDIRECT");
+    const rows = await db.select().from(s.schedules).where(eq(s.schedules.medicationId, medicationId));
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((r) => r.effectiveTo === null).map((r) => r.timeOfDay)).toEqual(["09:00:00"]);
+  });
+
+  it("A cannot edit B's medication", async () => {
+    await userWithSchedule("a");
+    const b = await userWithSchedule("b");
+    as("a");
+    await expect(updateMedication(b.medicationId, {}, medForm("09:00"))).rejects.toThrow("Not found");
+    expect(await db.$count(s.schedules, eq(s.schedules.userId, "b"))).toBe(1);
+  });
+
+  it("create stores the medication, one schedule row per time, and the supply count", async () => {
+    await userWithSchedule("a");
+    as("a");
+    const fd = form({ name: "New med", unit: "tablet", kind: "daily", times: ["08:00", "20:00"], quantity: "0.5", startDate: "2026-01-01", endDate: "", supplyCount: "30" });
+    await expect(createMedication({}, fd)).rejects.toThrow("REDIRECT /medications/");
+    const med = await db.query.medications.findFirst({ where: eq(s.medications.name, "New med"), with: { schedules: true } });
+    expect(med).toMatchObject({ userId: "a", supplyCount: 30 });
+    expect(med?.schedules.map((r) => [r.timeOfDay, r.quantity])).toEqual(
+      expect.arrayContaining([["08:00:00", 0.5], ["20:00:00", 0.5]]),
+    );
+  });
+});

@@ -4,25 +4,58 @@ import { z } from "zod";
 // startup instead of as a confusing error deep inside a request.
 // Vars join this schema in the step that first needs them (see docs/v1-plan.md),
 // so the app keeps booting while later steps' secrets don't exist yet.
+// Setup per environment (local / Vercel Preview / Production): docs/deployment.md.
 const serverEnvSchema = z.object({
   DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32, "use `openssl rand -base64 32`"),
   BETTER_AUTH_URL: z.url(),
 });
 
-export type ServerEnv = z.infer<typeof serverEnvSchema>;
+export type ServerEnv = z.infer<typeof serverEnvSchema> & {
+  /** Extra origins Better Auth accepts: this exact Vercel deployment's own URL. */
+  TRUSTED_ORIGINS: string[];
+};
+
+type RawEnv = Record<string, string | undefined>;
+
+/**
+ * On Vercel the app's own URL comes from Vercel's system variables, so it can't drift
+ * out of sync: the stable branch URL on Preview, the production domain on Production.
+ * An explicit BETTER_AUTH_URL (e.g. a custom domain) still wins.
+ */
+function vercelAppUrl(env: RawEnv): string | undefined {
+  const host = env.VERCEL_ENV === "production" ? env.VERCEL_PROJECT_PRODUCTION_URL : (env.VERCEL_BRANCH_URL ?? env.VERCEL_URL);
+  return host ? `https://${host}` : undefined;
+}
+
+/** Where to fix missing vars, so a failed deploy says exactly what to do. Names only, never values. */
+function whereToFix(env: RawEnv): string {
+  if (!env.VERCEL_ENV) return "Add them to .env.local (copy .env.example).";
+  const scope = env.VERCEL_ENV === "production" ? "Production" : "Preview";
+  const branch = env.VERCEL_GIT_COMMIT_REF ? ` (branch ${env.VERCEL_GIT_COMMIT_REF})` : "";
+  return (
+    `This is a Vercel ${scope} build${branch}. Add them in Vercel → Project → Settings → Environment Variables ` +
+    `with the "${scope}" box ticked, then redeploy: env changes only reach new deployments. See docs/deployment.md.`
+  );
+}
+
+export function resolveServerEnv(env: RawEnv): { ok: true; value: ServerEnv } | { ok: false; message: string } {
+  const result = serverEnvSchema.safeParse({ ...env, BETTER_AUTH_URL: env.BETTER_AUTH_URL || vercelAppUrl(env) });
+  if (!result.success) {
+    const missing = [...new Set(result.error.issues.map((i) => i.path.join(".")))].join(", ");
+    return { ok: false, message: `Invalid or missing env vars: ${missing}. ${whereToFix(env)}` };
+  }
+  const trusted = env.VERCEL_URL ? [`https://${env.VERCEL_URL}`] : [];
+  return { ok: true, value: { ...result.data, TRUSTED_ORIGINS: trusted } };
+}
 
 let cached: ServerEnv | undefined;
 
 export function serverEnv(): ServerEnv {
   if (!cached) {
-    const result = serverEnvSchema.safeParse(process.env);
-    if (!result.success) {
-      // Only names, never values: this message can end up in logs.
-      const missing = result.error.issues.map((i) => i.path.join(".")).join(", ");
-      throw new Error(`Invalid or missing env vars: ${missing}. See .env.example.`);
-    }
-    cached = result.data;
+    const result = resolveServerEnv(process.env);
+    if (!result.ok) throw new Error(result.message);
+    cached = result.value;
   }
   return cached;
 }
