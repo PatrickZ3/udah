@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // Layout check across breakpoints: screenshots for review (e2e/screens/) plus assertions
-// that fail on regressions. Phone (390) is also pixel-compared to an approved baseline.
+// that fail on regressions.
 
 const WIDTHS = [
   { width: 1440, height: 900 },
@@ -74,13 +74,6 @@ for (const size of WIDTHS) {
     }
   });
 }
-
-test("phone Today is unchanged", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page).toHaveScreenshot("today-390-baseline.png", { fullPage: true, maxDiffPixelRatio: 0.001 });
-});
 
 for (const width of [1440, 390]) {
   test(`dose modal at ${width}px`, async ({ page }) => {

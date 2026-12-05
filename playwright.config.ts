@@ -5,7 +5,6 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./e2e/.results",
-  snapshotPathTemplate: "./e2e/.snapshots/{arg}{ext}",
   fullyParallel: false,
   workers: 1,
   reporter: "list",

@@ -69,7 +69,7 @@ npm run dev            # local dev
 npm run build          # production build
 npm run lint
 npm run test           # vitest
-npm run test:e2e       # playwright: layout checks + phone pixel baseline (needs `next start -p 3123`)
+npm run test:e2e       # playwright: layout checks (needs `next start -p 3123`)
 npm run brand:build    # regenerate public/brand/ icons (SVG + PNG) from components/Cek.tsx
 npx drizzle-kit generate   # create a migration from lib/db/schema.ts
 npx drizzle-kit migrate    # apply migrations to DATABASE_URL
