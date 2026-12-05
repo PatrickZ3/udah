@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Udah? Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="flex-grow: 1; overflow-y: auto; padding: 24px 20px 96px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px; color: #4A5852">Monday, November 30</span>
+        <h1 style="margin: 0; font-size: 28px; line-height: 1.15">Good afternoon, Alex</h1>
+      </div>
+      <a href="Settings.dc.html" aria-label="Settings" style="width: 44px; height: 44px; border-radius: 22px; background: #DCE8E3; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #0F5E4F; text-decoration: none">AK</a>
+    </div>
+
+    <div style="display: flex; gap: 10px; align-items: flex-end">
+      <dc-import name="Cek" mood="{{cekMood}}" size="{{ 68 }}" hint-size="68px,68px"></dc-import>
+      <span style="flex: 1; background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px 16px 16px 4px; padding: 10px 14px; font-size: 15px; line-height: 1.35; margin-bottom: 10px">{{cekLine}}</span>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 18px; display: flex; gap: 18px; align-items: center; border: 1px solid #E3E7E2">
+      <svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="Today's progress">
+        <circle cx="42" cy="42" r="36" fill="none" stroke="#E6ECE8" stroke-width="9"></circle>
+        <circle cx="42" cy="42" r="36" fill="none" stroke="{{accent}}" stroke-width="9" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="{{ringOffset}}" transform="rotate(-90 42 42)"></circle>
+        <text x="42" y="48" text-anchor="middle" font-size="18" font-weight="700" fill="#15221D">{{takenCount}}/{{total}}</text>
+      </svg>
+      <div style="display: flex; flex-direction: column; gap: 6px; flex: 1">
+        <span style="font-size: 18px; font-weight: 700">{{progressLabel}}</span>
+        <span style="font-size: 14px; color: #4A5852">7-day streak · 6 of 7 days complete</span>
+        <div style="display: flex; gap: 4px; margin-top: 4px" aria-label="Last 7 days">
+          <span style="width: 22px; height: 8px; border-radius: 4px; background: #0F5E4F"></span>
+          <span style="width: 22px; height: 8px; border-radius: 4px; background: #0F5E4F"></span>
+          <span style="width: 22px; height: 8px; border-radius: 4px; background: #D48A2C"></span>
+          <span style="width: 22px; height: 8px; border-radius: 4px; background: #0F5E4F"></span>
+          <span style="width: 22px; height: 8px; border-radius: 4px; background: #0F5E4F"></span>
+          <span style="width: 22px; height: 8px; border-radius: 4px; background: #0F5E4F"></span>
+          <span style="width: 22px; height: 8px; border-radius: 4px; background: #C9D2CD"></span>
+        </div>
+      </div>
+    </div>
+
+    <div style="background: #FDF1E1; border: 1px solid #F0D3A8; border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8A4B0B" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 8v5M12 16.5v.5"></path><circle cx="12" cy="12" r="9"></circle></svg>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px; font-weight: 700; color: #5E3307">Atorvastatin: 5 days left</span>
+        <span style="font-size: 13px; color: #6B4210">Refill before Dec 5</span>
+      </div>
+      <a href="Medications.dc.html" style="font-size: 14px; font-weight: 700; color: #5E3307; padding: 10px 4px">Refill</a>
+    </div>
+
+    <sc-for list="{{groups}}" as="group" hint-placeholder-count="3">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 15px; color: #4A5852; font-weight: 700; letter-spacing: 0.02em">{{group.label}}</h2>
+        <sc-for list="{{group.doses}}" as="dose" hint-placeholder-count="2">
+          <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E3E7E2; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; gap: 12px; align-items: center">
+              <span style="width: 40px; height: 40px; border-radius: 12px; background: {{dose.tint}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#15221D" stroke-width="1.8" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4"></rect><path d="M12 8v8"></path></svg>
+              </span>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 17px; font-weight: 700">{{dose.name}}</span>
+                <span style="font-size: 14px; color: #4A5852">{{dose.detail}}</span>
+              </div>
+              <sc-if value="{{dose.isTaken}}" hint-placeholder-val="{{ false }}">
+                <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #0F5E4F">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F5E4F" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{dose.statusText}}
+                </span>
+              </sc-if>
+              <sc-if value="{{dose.isSkipped}}" hint-placeholder-val="{{ false }}">
+                <span style="font-size: 14px; font-weight: 700; color: #5B6762">Skipped</span>
+              </sc-if>
+              <sc-if value="{{dose.isUpcoming}}" hint-placeholder-val="{{ false }}">
+                <span style="font-size: 14px; color: #5B6762">Upcoming</span>
+              </sc-if>
+            </div>
+            <sc-if value="{{dose.isDue}}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; gap: 8px">
+                <button onClick="{{dose.take}}" style="flex: 2; height: 48px; border-radius: 12px; border: none; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 700">Mark taken</button>
+                <button onClick="{{dose.skip}}" style="flex: 1; height: 48px; border-radius: 12px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 15px">Skip</button>
+                <a href="DoseDetail.dc.html" aria-label="More options" style="width: 48px; height: 48px; border-radius: 12px; border: 1px solid #C9D2CD; display: flex; align-items: center; justify-content: center; box-sizing: border-box">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="#15221D" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+                </a>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 76px; background: #FFFFFF; border-top: 1px solid #E3E7E2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: #0F5E4F; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Today</a>
+    <a href="Medications.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4"></rect><path d="M12 8v8"></path></svg>Meds</a>
+    <a href="Insights.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Insights</a>
+    <a href="Report.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path></svg>Report</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0F5E4F","options":["#0F5E4F","#1D4ED8","#6D28D9"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { status: { a: 'taken', b: 'taken', c: 'due', d: 'upcoming', e: 'upcoming' } };
+  }
+  renderVals() {
+    const s = this.state.status;
+    const set = (id, v) => () => this.setState({ status: Object.assign({}, s, { [id]: v }) });
+    const mk = (id, name, detail, tint, time) => {
+      const st = s[id];
+      return { name, detail, tint,
+        isTaken: st === 'taken', isSkipped: st === 'skipped', isDue: st === 'due', isUpcoming: st === 'upcoming',
+        statusText: st === 'taken' ? time : '', take: set(id, 'taken'), skip: set(id, 'skipped') };
+    };
+    const groups = [
+      { label: 'MORNING · 8:00 AM', doses: [
+        mk('a', 'Metformin 500 mg', '1 tablet · with breakfast', '#E4EEF8', '8:04'),
+        mk('b', 'Lisinopril 10 mg', '1 tablet', '#F3E8F7', '8:04') ] },
+      { label: 'AFTERNOON · 1:00 PM · DUE NOW', doses: [
+        mk('c', 'Vitamin D 1000 IU', '1 capsule · with lunch', '#FBF1D9', '1:02') ] },
+      { label: 'EVENING · 8:00 PM', doses: [
+        mk('d', 'Metformin 500 mg', '1 tablet · with dinner', '#E4EEF8', ''),
+        mk('e', 'Atorvastatin 20 mg', '1 tablet · bedtime', '#E3F2EC', '') ] }
+    ];
+    const ids = Object.keys(s);
+    const takenCount = ids.filter((k) => s[k] === 'taken').length;
+    const total = ids.length;
+    return {
+      accent: this.props.accent ?? '#0F5E4F',
+      groups, takenCount, total,
+      ringOffset: String(226.2 * (1 - takenCount / total)),
+      progressLabel: takenCount === total ? 'All doses done today' : (total - takenCount) + ' doses left today',
+      cekMood: takenCount === total ? 'taken' : (s.c === 'due' ? 'udah' : 'hello'),
+      cekLine: takenCount === total ? 'Semua beres! Every dose is done today.' : (s.c === 'due' ? 'Cek, cek! Udah? Your 1 PM Vitamin D is due.' : 'Nice. Next up: 8 PM, with dinner.')
+    };
+  }
+}
+</script>
+</body>
+</html>

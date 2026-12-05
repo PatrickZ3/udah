@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pharmacies near you</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-direction: column; overflow: hidden">
+  <div style="display: flex; align-items: center; gap: 8px; padding: 16px 12px 4px">
+    <a href="DrugInfo.dc.html" aria-label="Back to drug details" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15221D" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 22px">Pharmacies near you</h1>
+  </div>
+
+  <div style="flex: 1; overflow-y: auto; padding: 4px 20px 24px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #3E4B45">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2F7DD1" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg>
+      Using your location for this search only. Not saved.
+    </div>
+
+    <div style="display: flex; gap: 8px">
+      <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 2px solid #0F5E4F; background: #E3F0EB; color: #0F5E4F; font-size: 14px; font-weight: 700">Open now</button>
+      <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 14px">Within 2 km</button>
+      <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 14px">List only</button>
+    </div>
+
+    <div style="border-radius: 16px; overflow: hidden; border: 1px solid #E3E7E2; position: relative">
+      <svg width="350" height="210" viewBox="0 0 350 210" role="img" aria-label="Map with your location in the centre and three pharmacies nearby, numbered 1 to 3">
+        <rect width="350" height="210" fill="#EAEFE9"></rect>
+        <rect x="220" y="18" width="110" height="70" rx="6" fill="#CFE6CB"></rect>
+        <path d="M0 168 C 80 150, 140 190, 350 160 L350 210 L0 210 Z" fill="#CBE3F2"></path>
+        <path d="M0 60H350M0 126H350M70 0V210M168 0V210M270 0V210" stroke="#FFFFFF" stroke-width="10"></path>
+        <path d="M0 96H350M120 0V160M220 90V170" stroke="#FFFFFF" stroke-width="5"></path>
+        <circle cx="168" cy="110" r="18" fill="#2F7DD1" opacity="0.18"></circle>
+        <circle cx="168" cy="110" r="7" fill="#2F7DD1" stroke="#FFFFFF" stroke-width="3"></circle>
+        <g><path d="M120 50c-9 0-15 7-15 15 0 11 15 24 15 24s15-13 15-24c0-8-6-15-15-15z" fill="#0F5E4F"></path><text x="120" y="70" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">1</text></g>
+        <g><path d="M232 102c-9 0-15 7-15 15 0 11 15 24 15 24s15-13 15-24c0-8-6-15-15-15z" fill="#0F5E4F"></path><text x="232" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">2</text></g>
+        <g><path d="M70 112c-9 0-15 7-15 15 0 11 15 24 15 24s15-13 15-24c0-8-6-15-15-15z" fill="#5B6762"></path><text x="70" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">3</text></g>
+      </svg>
+      <span style="position: absolute; right: 6px; bottom: 4px; font-size: 10px; color: #3E4B45; background: rgba(255,255,255,0.85); padding: 1px 5px; border-radius: 4px">© OpenStreetMap contributors</span>
+    </div>
+
+    <sc-for list="{{places}}" as="p" hint-placeholder-count="3">
+      <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; gap: 12px; align-items: flex-start">
+          <span style="width: 28px; height: 28px; border-radius: 14px; background: {{p.pin}}; color: #FFFFFF; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{p.n}}</span>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 16px; font-weight: 700">{{p.name}}</span>
+            <span style="font-size: 14px; color: #3E4B45">{{p.dist}}</span>
+            <span style="font-size: 14px; font-weight: 700; color: {{p.hoursColor}}">{{p.hours}}</span>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <a href="Pharmacies.dc.html" style="height: 44px; border-radius: 12px; background: #0F5E4F; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Directions</a>
+          <a href="Pharmacies.dc.html" style="height: 44px; border-radius: 12px; border: 1px solid #C9D2CD; color: #15221D; font-size: 15px; display: flex; align-items: center; justify-content: center; text-decoration: none">Call</a>
+        </div>
+      </div>
+    </sc-for>
+
+    <p style="margin: 0; font-size: 13px; line-height: 1.45; color: #4A5852">Stock and prices aren't shown. Prescription medications are filled at the pharmacy, so call ahead to check they have yours.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      places: [
+        { n: '1', name: '[Pharmacy name]', dist: '450 m · 6 min walk', hours: 'Open until 9 PM', hoursColor: '#0F5E4F', pin: '#0F5E4F' },
+        { n: '2', name: '[Pharmacy name]', dist: '800 m · 10 min walk', hours: 'Open until 10 PM', hoursColor: '#0F5E4F', pin: '#0F5E4F' },
+        { n: '3', name: '[Pharmacy name]', dist: '1.2 km · 15 min walk', hours: 'Hours not listed. Call to confirm', hoursColor: '#8A4B0B', pin: '#5B6762' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

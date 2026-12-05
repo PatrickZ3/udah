@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Doctor report</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="flex-grow: 1; overflow-y: auto; padding: 24px 20px 96px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <h1 style="margin: 0; font-size: 28px">Doctor report</h1>
+      <span style="font-size: 15px; color: #4A5852">A one-page summary to print or show at your appointment</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #E6ECE8; border-radius: 12px; padding: 4px; gap: 4px">
+      <button style="height: 40px; border: none; border-radius: 9px; background: #FFFFFF; font-size: 15px; font-weight: 700; color: #15221D">30 days</button>
+      <button style="height: 40px; border: none; border-radius: 9px; background: transparent; font-size: 15px; color: #3E4B45">90 days</button>
+      <button style="height: 40px; border: none; border-radius: 9px; background: transparent; font-size: 15px; color: #3E4B45">Custom</button>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #D9DED9; border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #E3E7E2; padding-bottom: 8px">
+        <span style="font-size: 16px; font-weight: 700">Alex K.</span>
+        <span style="font-size: 13px; color: #4A5852">Nov 1 – 30, 2026</span>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: baseline">
+        <span style="font-size: 30px; font-weight: 700">91%</span>
+        <span style="font-size: 13px; color: #3E4B45; line-height: 1.35">of logged doses taken<br>60 of 66 · 4 never logged</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; font-weight: 700; color: #4A5852; letter-spacing: 0.04em">MEDICATIONS</span>
+        <sc-for list="{{meds}}" as="m" hint-placeholder-count="4">
+          <div style="display: flex; justify-content: space-between; font-size: 14px; gap: 8px">
+            <span>{{m.name}}</span>
+            <span style="color: #4A5852">{{m.when}}</span>
+            <span style="font-weight: 700; width: 40px; text-align: right">{{m.pct}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; font-weight: 700; color: #4A5852; letter-spacing: 0.04em">WHY DOSES WERE MISSED</span>
+        <span style="font-size: 14px">Forgot 3 · Side effects 2 · Ran out 1</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; font-weight: 700; color: #4A5852; letter-spacing: 0.04em">SIDE EFFECTS REPORTED</span>
+        <span style="font-size: 14px; line-height: 1.4">Dizziness ×2 (mild), after Lisinopril<br>Nausea ×1 (mild), after Metformin</span>
+      </div>
+      <span style="font-size: 12px; color: #4A5852; border-top: 1px solid #E3E7E2; padding-top: 8px">Self-reported in Udah? Not a medical record.</span>
+    </div>
+
+    <fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+      <legend style="font-size: 15px; font-weight: 700; margin-bottom: 6px">Include</legend>
+      <label style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 15px">Side effects
+        <input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #0F5E4F"></label>
+      <label style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 15px">My notes for the doctor
+        <input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #0F5E4F"></label>
+    </fieldset>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <button style="height: 52px; border-radius: 14px; border: none; background: #0F5E4F; color: #FFFFFF; font-size: 16px; font-weight: 700">Download PDF</button>
+      <button style="height: 52px; border-radius: 14px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 16px">Print</button>
+    </div>
+    <span style="font-size: 13px; color: #4A5852; line-height: 1.4">The PDF is saved to this device only. Udah? never sends it anywhere.</span>
+  </div>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 76px; background: #FFFFFF; border-top: 1px solid #E3E7E2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Today</a>
+    <a href="Medications.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4"></rect><path d="M12 8v8"></path></svg>Meds</a>
+    <a href="Insights.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Insights</a>
+    <a href="Report.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: #0F5E4F; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path></svg>Report</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      meds: [
+        { name: 'Lisinopril 10 mg', when: '8 AM', pct: '100%' },
+        { name: 'Metformin 500 mg', when: '8 AM, 8 PM', pct: '89%' },
+        { name: 'Vitamin D 1000 IU', when: '1 PM', pct: '93%' },
+        { name: 'Atorvastatin 20 mg', when: 'Bedtime', pct: '79%' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

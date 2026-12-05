@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Insights</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="flex-grow: 1; overflow-y: auto; padding: 24px 20px 96px; display: flex; flex-direction: column; gap: 16px">
+    <h1 style="margin: 0; font-size: 28px">Insights</h1>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #E6ECE8; border-radius: 12px; padding: 4px; gap: 4px">
+      <button style="height: 40px; border: none; border-radius: 9px; background: #FFFFFF; font-size: 15px; font-weight: 700; color: #15221D">14 days</button>
+      <button style="height: 40px; border: none; border-radius: 9px; background: transparent; font-size: 15px; color: #3E4B45">30 days</button>
+      <button style="height: 40px; border: none; border-radius: 9px; background: transparent; font-size: 15px; color: #3E4B45">90 days</button>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 14px; color: #4A5852">Recorded doses taken</span>
+        <span style="font-size: 40px; font-weight: 700; line-height: 1.1">91%</span>
+        <span style="font-size: 14px; color: #3E4B45">60 of 66 logged doses · 4 never logged</span>
+      </div>
+      <div style="display: flex; align-items: flex-end; gap: 6px; height: 90px" role="img" aria-label="Daily doses taken over 14 days">
+        <sc-for list="{{bars}}" as="b" hint-placeholder-count="14">
+          <span style="flex: 1; height: {{b.h}}; background: {{b.c}}; border-radius: 4px 4px 2px 2px"></span>
+        </sc-for>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #4A5852">
+        <span>Nov 17</span><span>Nov 30</span>
+      </div>
+      <div style="display: flex; gap: 14px; font-size: 12px; color: #3E4B45">
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #0F5E4F"></span>All taken</span>
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 2px; background: #D48A2C"></span>Missed or skipped</span>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 16px">By medication</h2>
+      <sc-for list="{{meds}}" as="m" hint-placeholder-count="4">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span style="width: 120px; font-size: 14px">{{m.name}}</span>
+          <span style="flex: 1; height: 8px; background: #E6ECE8; border-radius: 4px; overflow: hidden"><span style="display: block; height: 8px; width: {{m.pct}}; background: {{m.c}}"></span></span>
+          <span style="width: 40px; text-align: right; font-size: 14px; font-weight: 700">{{m.pct}}</span>
+        </div>
+      </sc-for>
+      <span style="font-size: 13px; color: #8A4B0B">Evening doses are missed 3× more than morning ones.</span>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 16px">Reasons you gave for missed doses</h2>
+      <div style="display: flex; justify-content: space-between; font-size: 15px"><span>Forgot / busy</span><span style="font-weight: 700">3</span></div>
+      <div style="display: flex; justify-content: space-between; font-size: 15px"><span>Side effects</span><span style="font-weight: 700">2</span></div>
+      <div style="display: flex; justify-content: space-between; font-size: 15px"><span>Ran out</span><span style="font-weight: 700">1</span></div>
+      <span style="font-size: 13px; color: #4A5852">Side effects logged: dizziness ×2 (mild), nausea ×1</span>
+    </div>
+
+    <a href="Report.dc.html" style="text-decoration: none; height: 52px; border-radius: 14px; border: 1px solid #0F5E4F; background: #FFFFFF; color: #0F5E4F; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F5E4F" stroke-width="2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
+      Create a doctor report
+    </a>
+  </div>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 76px; background: #FFFFFF; border-top: 1px solid #E3E7E2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Today</a>
+    <a href="Medications.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4"></rect><path d="M12 8v8"></path></svg>Meds</a>
+    <a href="Insights.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: #0F5E4F; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Insights</a>
+    <a href="Report.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path></svg>Report</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const vals = [100, 100, 80, 100, 100, 60, 100, 100, 100, 80, 100, 100, 100, 40];
+    const bars = vals.map((v) => ({ h: v + '%', c: v === 100 ? '#0F5E4F' : '#D48A2C' }));
+    const meds = [
+      { name: 'Lisinopril', pct: '100%', c: '#0F5E4F' },
+      { name: 'Metformin', pct: '89%', c: '#0F5E4F' },
+      { name: 'Vitamin D', pct: '93%', c: '#0F5E4F' },
+      { name: 'Atorvastatin', pct: '79%', c: '#D48A2C' }
+    ];
+    return { bars, meds };
+  }
+}
+</script>
+</body>
+</html>

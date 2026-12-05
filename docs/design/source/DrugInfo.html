@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drug details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-direction: column; overflow: hidden">
+  <div style="display: flex; align-items: center; gap: 8px; padding: 16px 12px 4px">
+    <a href="MedDetail.dc.html" aria-label="Back to medication" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15221D" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <span style="font-size: 17px; font-weight: 700">Drug details</span>
+  </div>
+
+  <div style="flex: 1; overflow-y: auto; padding: 4px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <h1 style="margin: 0; font-size: 28px">Atorvastatin 20 mg</h1>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <span style="height: 30px; padding: 0 12px; border-radius: 15px; background: #FDF1E1; color: #5E3307; font-size: 13px; font-weight: 700; display: flex; align-items: center">Prescription only</span>
+        <span style="height: 30px; padding: 0 12px; border-radius: 15px; background: #FFFFFF; border: 1px solid #E3E7E2; font-size: 13px; display: flex; align-items: center">DIN [8 digits]</span>
+        <span style="height: 30px; padding: 0 12px; border-radius: 15px; background: #FFFFFF; border: 1px solid #E3E7E2; font-size: 13px; display: flex; align-items: center">Marketed in Canada</span>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 6px 16px">
+      <sc-for list="{{facts}}" as="f" hint-placeholder-count="6">
+        <div style="display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #EEF1EE">
+          <span style="font-size: 14px; color: #4A5852; flex-shrink: 0">{{f.k}}</span>
+          <span style="font-size: 15px; text-align: right">{{f.v}}</span>
+        </div>
+      </sc-for>
+      <p style="margin: 0; padding: 10px 0; font-size: 12px; color: #4A5852; line-height: 1.4">Source: Health Canada Drug Product Database. Retrieved Nov 30, 2026.</p>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 16px; font-weight: 700">Uses, side effects and warnings</span>
+      <span style="font-size: 14px; color: #3E4B45; line-height: 1.45">These are in the official product monograph, written by the manufacturer and approved by Health Canada.</span>
+      <a href="DrugInfo.dc.html" style="height: 48px; border-radius: 12px; border: 1px solid #0F5E4F; color: #0F5E4F; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"></path></svg>Open product monograph (PDF)</a>
+    </div>
+
+    <a href="Pharmacies.dc.html" style="height: 52px; border-radius: 14px; background: #0F5E4F; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0114 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>Pharmacies near you</a>
+
+    <div style="background: #EEF1EE; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.45; color: #3E4B45">
+      Udah? shows official information exactly as published and never rewrites it. For questions about your own treatment, ask your pharmacist or doctor.
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      facts: [
+        { k: 'Active ingredient', v: 'Atorvastatin (as atorvastatin calcium) 20 mg' },
+        { k: 'Form', v: 'Tablet' },
+        { k: 'Taken by', v: 'Mouth (oral)' },
+        { k: 'Drug class', v: 'Statin (cholesterol-lowering)' },
+        { k: 'Manufacturer', v: '[Company on file]' },
+        { k: 'Schedule', v: 'Prescription' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

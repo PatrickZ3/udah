@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log a dose</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+button,input,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-direction: column; overflow: hidden">
+  <div style="display: flex; align-items: center; gap: 8px; padding: 16px 12px 8px">
+    <a href="Main.dc.html" aria-label="Back to Today" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15221D" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <span style="font-size: 17px; font-weight: 700">Log dose</span>
+  </div>
+
+  <div style="flex: 1; overflow-y: auto; padding: 4px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 18px; padding: 16px; display: flex; gap: 14px; align-items: center">
+      <span style="width: 48px; height: 48px; border-radius: 14px; background: #FBF1D9; display: flex; align-items: center; justify-content: center">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#15221D" stroke-width="1.8" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4"></rect><path d="M12 8v8"></path></svg>
+      </span>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 19px; font-weight: 700">Vitamin D 1000 IU</span>
+        <span style="font-size: 14px; color: #4A5852">Scheduled 1:00 PM · 1 capsule with lunch</span>
+      </div>
+    </div>
+
+    <fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <legend style="font-size: 15px; font-weight: 700; margin-bottom: 8px">What happened?</legend>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <button style="height: 52px; border-radius: 12px; border: 2px solid #0F5E4F; background: #E3F0EB; color: #0F5E4F; font-size: 16px; font-weight: 700">Taken</button>
+        <button style="height: 52px; border-radius: 12px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 16px">Skipped</button>
+      </div>
+    </fieldset>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <label for="takenAt" style="font-size: 15px; font-weight: 700">Taken at</label>
+      <div style="display: flex; gap: 8px">
+        <input id="takenAt" type="text" value="1:02 PM" style="flex: 1; height: 48px; border-radius: 12px; border: 1px solid #C9D2CD; padding: 0 14px; font-size: 16px; background: #FFFFFF; color: #15221D">
+        <button style="height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #C9D2CD; background: #FFFFFF; font-size: 15px; color: #15221D">Now</button>
+      </div>
+      <span style="font-size: 13px; color: #4A5852">Logging later? Pick the real time so your history stays accurate.</span>
+    </div>
+
+    <fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <legend style="font-size: 15px; font-weight: 700; margin-bottom: 8px">Any side effects? (optional)</legend>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button style="height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #C9D2CD; background: #FFFFFF; font-size: 15px; color: #15221D">Nausea</button>
+        <button style="height: 44px; padding: 0 14px; border-radius: 22px; border: 2px solid #8A4B0B; background: #FDF1E1; font-size: 15px; color: #5E3307; font-weight: 700">Dizziness</button>
+        <button style="height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #C9D2CD; background: #FFFFFF; font-size: 15px; color: #15221D">Headache</button>
+        <button style="height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #C9D2CD; background: #FFFFFF; font-size: 15px; color: #15221D">Fatigue</button>
+        <button style="height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #C9D2CD; background: #FFFFFF; font-size: 15px; color: #15221D">Stomach upset</button>
+        <button style="height: 44px; padding: 0 14px; border-radius: 22px; border: 1px dashed #8D9994; background: transparent; font-size: 15px; color: #15221D">+ Other</button>
+      </div>
+    </fieldset>
+
+    <fieldset style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <legend style="font-size: 15px; font-weight: 700; margin-bottom: 8px">How bad is the dizziness?</legend>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <button style="height: 48px; border-radius: 12px; border: 2px solid #8A4B0B; background: #FDF1E1; color: #5E3307; font-size: 15px; font-weight: 700">Mild</button>
+        <button style="height: 48px; border-radius: 12px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 15px">Moderate</button>
+        <button style="height: 48px; border-radius: 12px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 15px">Severe</button>
+      </div>
+    </fieldset>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <label for="note" style="font-size: 15px; font-weight: 700">Note for your doctor (optional)</label>
+      <textarea id="note" rows="2" style="border-radius: 12px; border: 1px solid #C9D2CD; padding: 12px 14px; font-size: 15px; background: #FFFFFF; color: #15221D; resize: none">Felt light-headed standing up after lunch.</textarea>
+    </div>
+
+    <div style="background: #EEF1EE; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.4; color: #3E4B45">
+      Udah? records what you report. It does not give medical advice. If a side effect is severe, contact your pharmacist or doctor, or call 911 in an emergency.
+    </div>
+  </div>
+
+  <div style="padding: 12px 20px 24px; background: #FFFFFF; border-top: 1px solid #E3E7E2">
+    <a href="Main.dc.html" style="height: 54px; border-radius: 14px; background: #0F5E4F; color: #FFFFFF; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Save dose</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

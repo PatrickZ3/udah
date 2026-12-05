@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My medications</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="flex-grow: 1; overflow-y: auto; padding: 24px 20px 96px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <h1 style="margin: 0; font-size: 28px">My medications</h1>
+      <a href="AddMedication.dc.html" style="height: 44px; padding: 0 16px; border-radius: 22px; background: #0F5E4F; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; text-decoration: none">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add</a>
+    </div>
+
+    <h2 style="margin: 4px 0 0; font-size: 15px; color: #4A5852; letter-spacing: 0.02em">SCHEDULED · 4</h2>
+
+    <sc-for list="{{meds}}" as="m" hint-placeholder-count="4">
+      <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 17px; font-weight: 700">{{m.name}}</span>
+            <span style="font-size: 14px; color: #4A5852">{{m.purpose}}</span>
+          </div>
+          <span style="font-size: 13px; color: #4A5852; text-align: right">{{m.schedule}}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="height: 8px; border-radius: 4px; background: #E6ECE8; overflow: hidden">
+            <div style="height: 8px; width: {{m.pct}}; background: {{m.bar}}"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 13px">
+            <span style="color: {{m.supplyColor}}; font-weight: 700">{{m.supply}}</span>
+            <span style="color: #4A5852">{{m.refills}}</span>
+          </div>
+        </div>
+        <a href="MedDetail.dc.html" style="font-size: 15px; padding: 4px 0">View history and details</a>
+      </div>
+    </sc-for>
+
+    <h2 style="margin: 4px 0 0; font-size: 15px; color: #4A5852; letter-spacing: 0.02em">AS NEEDED · 1</h2>
+    <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 17px; font-weight: 700">Acetaminophen 500 mg</span>
+        <span style="font-size: 14px; color: #4A5852">For pain · label limit you entered: 8 tablets / day</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-size: 14px; color: #3E4B45">Last taken 9:40 AM · 2 today</span>
+        <button style="height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #0F5E4F; background: #FFFFFF; color: #0F5E4F; font-family: inherit; font-size: 15px; font-weight: 700">Log a dose</button>
+      </div>
+    </div>
+
+    <a href="Medications.dc.html" style="font-size: 15px; padding: 8px 0">View 3 archived medications</a>
+  </div>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 76px; background: #FFFFFF; border-top: 1px solid #E3E7E2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Today</a>
+    <a href="Medications.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: #0F5E4F; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4"></rect><path d="M12 8v8"></path></svg>Meds</a>
+    <a href="Insights.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Insights</a>
+    <a href="Report.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #4A5852; text-decoration: none">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path></svg>Report</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ok = { bar: '#0F5E4F', supplyColor: '#3E4B45' };
+    const low = { bar: '#D48A2C', supplyColor: '#8A4B0B' };
+    return {
+      meds: [
+        Object.assign({ name: 'Metformin 500 mg', purpose: 'Blood sugar', schedule: '8 AM · 8 PM', pct: '70%', supply: '42 tablets · ~21 days', refills: '2 refills left' }, ok),
+        Object.assign({ name: 'Lisinopril 10 mg', purpose: 'Blood pressure', schedule: '8 AM', pct: '55%', supply: '17 tablets · ~17 days', refills: '1 refill left' }, ok),
+        Object.assign({ name: 'Atorvastatin 20 mg', purpose: 'Cholesterol', schedule: 'Bedtime', pct: '16%', supply: '5 tablets · refill soon', refills: '0 refills · ask doctor' }, low),
+        Object.assign({ name: 'Vitamin D 1000 IU', purpose: 'Supplement', schedule: '1 PM', pct: '80%', supply: '72 capsules', refills: 'Over the counter' }, ok)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

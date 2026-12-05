@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Udah? Today on desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F5E4F}a:hover{color:#0A4439}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 820px; box-sizing: border-box; background: #F5F6F2; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: #15221D; display: flex; flex-wrap: wrap">
+  <nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; min-width: 220px; background: #FFFFFF; border-right: 1px solid #E3E7E2; padding: 24px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px 20px">
+      <span style="width: 44px; height: 44px; border-radius: 12px; background: #0F5E4F; display: flex; align-items: center; justify-content: center">
+        <dc-import name="Cek" mood="hello" size="{{ 40 }}" hint-size="40px,40px"></dc-import>
+      </span>
+      <span style="font-size: 22px; font-weight: 700">Udah?</span>
+    </div>
+    <a href="DesktopToday.dc.html" style="height: 44px; padding: 0 12px; border-radius: 10px; background: #E3F0EB; color: #0F5E4F; font-weight: 700; display: flex; align-items: center; gap: 12px; text-decoration: none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Today</a>
+    <a href="Medications.dc.html" style="height: 44px; padding: 0 12px; border-radius: 10px; color: #3E4B45; display: flex; align-items: center; gap: 12px; text-decoration: none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4"></rect><path d="M12 8v8"></path></svg>Medications</a>
+    <a href="Insights.dc.html" style="height: 44px; padding: 0 12px; border-radius: 10px; color: #3E4B45; display: flex; align-items: center; gap: 12px; text-decoration: none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Insights</a>
+    <a href="Report.dc.html" style="height: 44px; padding: 0 12px; border-radius: 10px; color: #3E4B45; display: flex; align-items: center; gap: 12px; text-decoration: none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path></svg>Report</a>
+    <a href="Settings.dc.html" style="height: 44px; padding: 0 12px; border-radius: 10px; color: #3E4B45; display: flex; align-items: center; gap: 12px; text-decoration: none">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px clamp(20px, 4vw, 48px); box-sizing: border-box">
+    <div style="max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 15px; color: #4A5852">Monday, November 30</span>
+          <h1 style="margin: 0; font-size: 32px">Good afternoon, Alex</h1>
+        </div>
+        <a href="AddMedication.dc.html" style="height: 44px; padding: 0 18px; border-radius: 22px; background: #0F5E4F; color: #FFFFFF; font-weight: 700; display: flex; align-items: center; gap: 8px; text-decoration: none">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add medication</a>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+        <section style="flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+          <sc-for list="{{groups}}" as="group" hint-placeholder-count="3">
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <h2 style="margin: 0; font-size: 14px; color: #4A5852; letter-spacing: 0.04em">{{group.label}}</h2>
+              <sc-for list="{{group.doses}}" as="dose" hint-placeholder-count="2">
+                <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 14px; padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+                  <div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 2px">
+                    <span style="font-size: 17px; font-weight: 700">{{dose.name}}</span>
+                    <span style="font-size: 14px; color: #4A5852">{{dose.detail}}</span>
+                  </div>
+                  <sc-if value="{{dose.done}}" hint-placeholder-val="{{ false }}">
+                    <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #0F5E4F">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F5E4F" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{dose.status}}</span>
+                  </sc-if>
+                  <sc-if value="{{dose.due}}" hint-placeholder-val="{{ false }}">
+                    <div style="display: flex; gap: 8px">
+                      <button style="height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: #0F5E4F; color: #FFFFFF; font-size: 15px; font-weight: 700">Mark taken</button>
+                      <button style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9D2CD; background: #FFFFFF; color: #15221D; font-size: 15px">Skip</button>
+                      <a href="DoseDetail.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; font-size: 15px">Details</a>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{dose.later}}" hint-placeholder-val="{{ false }}">
+                    <span style="font-size: 14px; color: #5B6762">Upcoming</span>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </section>
+
+        <aside style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+          <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 18px; display: flex; gap: 16px; align-items: center">
+            <svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="2 of 5 doses taken today">
+              <circle cx="42" cy="42" r="36" fill="none" stroke="#E6ECE8" stroke-width="9"></circle>
+              <circle cx="42" cy="42" r="36" fill="none" stroke="#0F5E4F" stroke-width="9" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="135.7" transform="rotate(-90 42 42)"></circle>
+              <text x="42" y="48" text-anchor="middle" font-size="18" font-weight="700" fill="#15221D">2/5</text>
+            </svg>
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <span style="font-size: 18px; font-weight: 700">3 doses left today</span>
+              <span style="font-size: 14px; color: #4A5852">91% recorded over 14 days</span>
+              <a href="Insights.dc.html" style="font-size: 14px">See insights</a>
+            </div>
+          </div>
+
+          <div style="background: #FDF1E1; border: 1px solid #F0D3A8; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 15px; font-weight: 700; color: #5E3307">Atorvastatin: 5 days left</span>
+            <span style="font-size: 14px; color: #6B4210">0 refills on file. Ask your doctor before Dec 5.</span>
+          </div>
+
+          <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 15px; font-weight: 700">Reminders in this browser</span>
+            <span style="font-size: 14px; color: #3E4B45; line-height: 1.4">On for Chrome on this laptop and Safari on your iPhone (added to Home Screen).</span>
+            <a href="Settings.dc.html" style="font-size: 14px">Manage devices</a>
+          </div>
+
+          <div style="background: #FFFFFF; border: 1px solid #E3E7E2; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 15px; font-weight: 700">Seeing your doctor soon?</span>
+            <span style="font-size: 14px; color: #3E4B45">Make a one-page report of the last 30 days to print or bring on your phone.</span>
+            <a href="Report.dc.html" style="font-size: 14px">Create doctor report</a>
+          </div>
+        </aside>
+      </div>
+
+      <p style="margin: 0; font-size: 13px; color: #4A5852">Udah? records what you report. It does not give medical advice.</p>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const d = (name, detail, st, status) => ({ name, detail, done: st === 'done', due: st === 'due', later: st === 'later', status: status || '' });
+    return {
+      groups: [
+        { label: 'MORNING · 8:00 AM', doses: [d('Metformin 500 mg', '1 tablet · with breakfast', 'done', 'Taken 8:04'), d('Lisinopril 10 mg', '1 tablet', 'done', 'Taken 8:04')] },
+        { label: 'AFTERNOON · 1:00 PM · DUE NOW', doses: [d('Vitamin D 1000 IU', '1 capsule · with lunch', 'due')] },
+        { label: 'EVENING · 8:00 PM', doses: [d('Metformin 500 mg', '1 tablet · with dinner', 'later'), d('Atorvastatin 20 mg', '1 tablet · bedtime', 'later')] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
