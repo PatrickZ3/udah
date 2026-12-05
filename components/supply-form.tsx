@@ -6,8 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function SupplyForm({ medicationId, unit }: { medicationId: string; unit: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(setSupplyCount.bind(null, medicationId), {});
+export function SupplyForm({ medicationId, unit, onSaved }: { medicationId: string; unit: string; onSaved?: () => void }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, formData) => {
+    const result = await setSupplyCount(medicationId, prev, formData);
+    if (result.saved) onSaved?.();
+    return result;
+  }, {});
   return (
     <form action={action} className="flex flex-col gap-2">
       <Label htmlFor="supplyCount" className="leading-snug">

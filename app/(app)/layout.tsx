@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AppNav, AppNavView } from "@/components/app-nav";
 import { Disclaimer } from "@/components/disclaimer";
 import { FeedbackProvider } from "@/components/feedback";
+import { getSession } from "@/lib/access";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -9,14 +10,21 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <FeedbackProvider>
       <div className="flex flex-1 flex-col md:flex-row">
         {/* Screen padding from tokens.md: 24 top, 20 sides, 96 bottom to clear the phone nav. */}
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-[18px] px-5 pt-6 pb-24 md:px-12 md:pt-10 md:pb-10">
+        <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-[18px] px-5 pt-6 pb-24 md:px-10 md:pt-10 md:pb-10 lg:px-8 xl:px-12">
           {children}
-          <Disclaimer />
+          {/* Desktop: centred at the bottom of the content area. */}
+          <Disclaimer className="lg:text-center" />
         </main>
         <Suspense fallback={<AppNavView pathname={null} />}>
-          <AppNav />
+          <NavWithUser />
         </Suspense>
       </div>
     </FeedbackProvider>
   );
+}
+
+/** The sidebar shows who's signed in (desktop); the session is read inside Suspense. */
+async function NavWithUser() {
+  const session = await getSession();
+  return <AppNav userName={session?.user.name} />;
 }

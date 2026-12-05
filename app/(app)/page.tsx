@@ -1,17 +1,17 @@
 import { CircleAlert, Ellipsis, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AddMedicationModalFromQuery } from "@/components/add-medication-modal";
 import { Cek, type CekMood } from "@/components/Cek";
+import { CekSays } from "@/components/cek-says";
 import { LiveStatus, MarkTakenButton } from "@/components/dose-controls";
-import { DoseModalFromQuery } from "@/components/dose-modal";
+import { QueryModals } from "@/components/query-modals";
 import { PillTile } from "@/components/pill-tile";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/access";
 import { formatDay, formatLongDay, formatQuantity, formatTime, localHour, medLabel, partOfDay } from "@/lib/format";
 import { activeSchedules, getActiveSnoozes, getDoseEvents, getSettings, getUnitsLeft, listMedications } from "@/lib/queries";
 import { localDateKey, localDayStart } from "@/lib/schedule/expand";
-import { buildDoseItems, type DoseItem } from "@/lib/schedule/items";
+import { buildDoseItems, nextDoseSlot, type DoseItem } from "@/lib/schedule/items";
 import { canLogAt } from "@/lib/schedule/status";
 import { supplyStatus } from "@/lib/supply";
 
@@ -23,10 +23,9 @@ export default function TodayPage({ searchParams }: PageProps<"/">) {
       <Suspense fallback={<p className="text-ink-muted">Loading today…</p>}>
         <Today />
       </Suspense>
-      {/* URL-driven modals: /?dose=<occurrenceId> (also the notification deep link) and /?add=1. */}
+      {/* URL-driven modals: /?dose=<occurrenceId> (also the notification deep link), /?refill=<medId>, /?add=1. */}
       <Suspense fallback={null}>
-        <DoseModalFromQuery searchParams={searchParams} />
-        <AddMedicationModalFromQuery searchParams={searchParams} />
+        <QueryModals searchParams={searchParams} />
       </Suspense>
     </>
   );
@@ -96,10 +95,12 @@ async function Today() {
           </Link>
         </section>
       ) : (
-        <div className="flex flex-col gap-[18px] md:grid md:grid-cols-[minmax(0,1fr)_22rem] md:items-start md:gap-8">
-          <aside className="flex flex-col gap-[18px] md:col-start-2 md:row-start-1">
+        <div className="flex flex-col gap-[18px] lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] lg:items-start lg:gap-8">
+          {/* ≈ 2/3 + 1/3, but the right column never drops below 20rem, so its cards stay readable at 1024px. */}
+          <aside data-testid="today-aside" className="flex flex-col gap-[18px] lg:sticky lg:top-10 lg:col-start-2 lg:row-start-1">
             <CekBubble items={todays} tz={tz} now={now} />
             <ProgressCard items={todays} />
+            <NextDoseCard items={todays} tz={tz} />
             {lowSupply.map(({ med, supply }) => (
               <section key={med.id} className="flex items-center gap-3 rounded-card border border-warning-border bg-warning-bg p-4 text-warning-ink">
                 <CircleAlert className="size-6 shrink-0" aria-hidden="true" />
@@ -108,19 +109,16 @@ async function Today() {
                     {med.name}: {supply.days} {supply.days === 1 ? "day" : "days"} left
                   </p>
                   <p>Refill before {formatDay(new Date(now.getTime() + (supply.days ?? 0) * 86_400_000), tz)}</p>
+                  {/* Desktop: the narrow right column puts the link under the text instead of beside it. */}
+                  <RefillLink medId={med.id} name={med.name} className="hidden self-start lg:flex lg:px-0" />
                 </div>
-                <Link
-                  href={`/medications/${med.id}#supply`}
-                  className="flex min-h-11 items-center px-1 font-bold text-warning-ink-strong underline underline-offset-4"
-                  aria-label={`Refill ${med.name}`}
-                >
-                  Refill
-                </Link>
+                <RefillLink medId={med.id} name={med.name} className="flex lg:hidden" />
               </section>
             ))}
           </aside>
 
-          <div className="flex flex-col gap-[18px] md:col-start-1 md:row-start-1">
+          {/* @container: dose cards lay out by their own width (row when wide enough), not the viewport. */}
+          <div data-testid="today-list" className="@container flex flex-col gap-[18px] lg:col-start-1 lg:row-start-1">
             {fromYesterday.length > 0 && <YesterdayCheckIn items={fromYesterday} tz={tz} />}
             <TodaySlots items={todays} tz={tz} now={now} soundEnabled={settings.soundEnabled} />
           </div>
@@ -147,10 +145,9 @@ function CekBubble({ items, tz, now }: { items: DoseItem[]; tz: string; now: Dat
     text = `All caught up. Next up: your ${formatTime(next.scheduledFor, tz)} medications.`;
   }
   return (
-    <div className="flex items-center gap-3 md:hidden">
-      <Cek mood={mood} size={88} />
-      <p className="flex-1 rounded-card rounded-bl-sm border border-border bg-surface px-4 py-3 text-lg">{text}</p>
-    </div>
+    <CekSays mood={mood} className="md:hidden">
+      {text}
+    </CekSays>
   );
 }
 
@@ -179,6 +176,46 @@ function ProgressCard({ items }: { items: DoseItem[] }) {
           {logged} of {items.length} recorded
         </p>
       </div>
+    </section>
+  );
+}
+
+function RefillLink({ medId, name, className }: { medId: string; name: string; className: string }) {
+  return (
+    <Link
+      href={`/?refill=${medId}`}
+      scroll={false}
+      className={`${className} min-h-11 items-center px-1 font-bold text-warning-ink-strong underline underline-offset-4`}
+      aria-label={`Refill ${name}`}
+    >
+      Refill
+    </Link>
+  );
+}
+
+/** Desktop only: the next time something is due, and what. Hidden below 1024px. */
+function NextDoseCard({ items, tz }: { items: DoseItem[]; tz: string }) {
+  if (items.length === 0) return null;
+  const slot = nextDoseSlot(items);
+  return (
+    <section aria-labelledby="next-dose-h" className={`${card} hidden flex-col gap-2 p-5 lg:flex`}>
+      <h2 id="next-dose-h" className="font-bold tracking-wide text-ink-muted uppercase">
+        {slot?.dueNow ? "Due now" : "Next dose"}
+      </h2>
+      {slot ? (
+        <>
+          <p className="text-xl font-bold">{formatTime(slot.at, tz)}</p>
+          <ul className="flex flex-col gap-1">
+            {slot.items.map((i) => (
+              <li key={i.id}>
+                {medLabel(i.medication)} <span className="text-ink-muted">· {formatQuantity(i.quantity, i.medication.unit)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p>Nothing else due today.</p>
+      )}
     </section>
   );
 }
@@ -250,7 +287,7 @@ function DoseCard({ item, tz, now, soundEnabled }: { item: DoseItem; tz: string;
   return (
     // The name link stretches over the whole card (after:inset-0), so tapping anywhere opens
     // the dose; the action buttons sit above it (relative z-10).
-    <li className={`${card} relative flex flex-col gap-4 p-4 md:flex-row md:items-center`}>
+    <li className={`${card} relative flex flex-col gap-4 p-4 @2xl:flex-row @2xl:items-center`}>
       <div className="flex flex-1 items-center gap-4">
         <PillTile />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -270,7 +307,7 @@ function DoseCard({ item, tz, now, soundEnabled }: { item: DoseItem; tz: string;
       </div>
       {actionable && (
         // Fixed columns so the buttons line up across cards; the card's p-4 keeps "…" off the edge.
-        <div className="relative z-10 grid grid-cols-[2fr_1fr_auto] gap-2 md:w-80 md:shrink-0">
+        <div className="relative z-10 grid grid-cols-[2fr_1fr_auto] gap-2 @2xl:w-80 @2xl:shrink-0">
           <MarkTakenButton occurrenceId={item.id} label={label} soundEnabled={soundEnabled} />
           <Link href={doseHref(item.id, "&status=skipped")} scroll={false} className={buttonVariants({ variant: "outline" })} aria-label={`Skip ${label}`}>
             Skip

@@ -81,7 +81,7 @@ export async function createMedication(_prev: FormState, formData: FormData): Pr
   ]);
 
   revalidatePath("/", "layout");
-  redirect(`/medications/${id}`);
+  redirect(`/medications?med=${id}`); // opens its modal
 }
 
 export async function updateMedication(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -113,7 +113,7 @@ export async function updateMedication(id: string, _prev: FormState, formData: F
   }
 
   revalidatePath("/", "layout");
-  redirect(`/medications/${id}`);
+  redirect(`/medications?med=${id}`); // opens its modal
 }
 
 export async function setArchived(id: string, archived: boolean): Promise<void> {

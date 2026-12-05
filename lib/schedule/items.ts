@@ -54,3 +54,15 @@ export function buildDoseItems(args: {
     };
   });
 }
+
+/**
+ * The next dose time that still needs doing (due now or coming up) and the doses at that
+ * time. Missed and logged doses are excluded. Items must be in time order (as built).
+ */
+export function nextDoseSlot(items: DoseItem[]): { at: Date; dueNow: boolean; items: DoseItem[] } | null {
+  const pending = items.filter((i) => i.status === "upcoming" || i.status === "unconfirmed");
+  if (pending.length === 0) return null;
+  const at = pending[0].scheduledFor;
+  const slot = pending.filter((i) => i.scheduledFor.getTime() === at.getTime());
+  return { at, dueNow: slot.some((i) => i.status === "unconfirmed"), items: slot };
+}

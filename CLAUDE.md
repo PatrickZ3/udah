@@ -2,7 +2,7 @@
 
 **Name:** "Udah?" (said "oo-dah") is Indonesian for "done yet?", short for *udah minum obat?*, "have you taken your medicine?" Write **Udah?** in UI text, page titles and the PWA manifest. Use **udah** (no question mark) in URLs, the package name, the repo name, env prefixes and file names. Tagline: *Taken your meds yet?*
 
-**Mascot:** Cek, a green cicak (house gecko). Cicaks chirp "cek-cek", which sounds like "check". Build it as one SVG component, `components/Cek.tsx`, with `mood` (`hello | udah | taken | sleepy | missed`) and `size` props. Rules: Cek checks in and never scolds; always pair a mood with words; keep Cek out of serious moments (severe side effects, warnings); no drug names in anything Cek says in notifications.
+**Mascot:** Cek, a green cicak (house gecko). Cicaks chirp "cek-cek", which sounds like "check". Build it as one SVG component, `components/Cek.tsx`, with `mood` (`hello | udah | taken | sleepy | missed`) and `size` props. It's the only drawing of Cek: the app icon, favicon and PWA icons in `public/brand/` are generated from it (`npm run brand:build`), never hand-edited. Rules: Cek checks in and never scolds; always pair a mood with words; keep Cek out of serious moments (severe side effects, warnings); no drug names in anything Cek says in notifications.
 
 Personal medication tracker, built as a **web app** (no App Store / Play Store). One user manages their own medications: schedules, one-tap dose logging, reminders, side effects, refill tracking, insights and a doctor report. It's a portfolio project for eHealth roles, built in 3 weeks, using **synthetic data only**.
 
@@ -69,7 +69,8 @@ npm run dev            # local dev
 npm run build          # production build
 npm run lint
 npm run test           # vitest
-npm run test:e2e       # playwright
+npm run test:e2e       # playwright: layout checks + phone pixel baseline (needs `next start -p 3123`)
+npm run brand:build    # regenerate public/brand/ icons (SVG + PNG) from components/Cek.tsx
 npx drizzle-kit generate   # create a migration from lib/db/schema.ts
 npx drizzle-kit migrate    # apply migrations to DATABASE_URL
 npx tsx scripts/seed.ts    # synthetic demo patient + 30 days of history
@@ -82,13 +83,13 @@ Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse
 ```
 app/(auth)/...                 sign-in, sign-up
 app/(app)/page.tsx             Today
-app/(app)/medications/...      list, [id], [id]/edit (Add medication is a modal: ?add=1)
+app/(app)/medications          list; details, edit, refill and add are modals (?med=, ?edit=, ?refill=, ?add=1)
 app/(app)/insights             Insights
 app/(app)/report               Doctor report preview
 app/(app)/drugs/[din]          Drug details (Health Canada data)
 app/(app)/pharmacies           Pharmacies near you (stretch)
 app/(app)/medications/scan     Scan the DIN (stretch)
-app/(app)/medications/[id]     Medication detail (14-day history, recent log)
+components/query-modals.tsx    every URL-driven modal; stacking order dose > edit > refill > med > add
 app/(app)/settings             reminders, devices, follow-up timing, quiet hours, missed-after, export / delete my data
 app/api/auth/[...all]          Better Auth
 app/api/push/subscribe         save push subscription
