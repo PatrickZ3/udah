@@ -38,6 +38,7 @@ Build one version at a time. Each one must work end to end before the next start
 - V1 steps 5–7 done: medications list / add / edit (versioned) / archive / detail with 14-day history + recent log; Today (time slots, "From yesterday", refill alerts, Cek); Log a dose (taken now / at scheduled time / other time, skip reasons, snooze, remove record); recount/refill. DB-backed action tests incl. A-can't-touch-B. Decisions in `docs/decisions.md` I.
 - Design pass done: tokens from `docs/design/tokens.md` in `app/globals.css` (named Tailwind colours such as `bg-primary-soft`, `text-ink-muted`, `rounded-card`); built screens restyled to the mockups; Cek drawn from `docs/design/source/Cek.html`.
 - V1 feedback round done: Taken chime + check animation + Undo toast, sound switch on a minimal `/settings` (`user_settings.sound_enabled`, migration `0002`), dose and Add medication as URL-driven modals (`?dose=`, `?add=1`), `?next=` after sign-in. Decisions B (updated) and J.
+- V1 step 8b (day history) done, ahead of step 8: Today takes `?date=` with a week strip + calendar button, `/history?month=&day=` month calendar, pure `summariseDays`. Decision M.
 - Next step: V1 step 8, PWA + push subscribe.
 
 ## Stack
@@ -84,6 +85,7 @@ Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse
 app/(auth)/...                 sign-in, sign-up
 app/(app)/page.tsx             Today
 app/(app)/medications          list; details, edit, refill and add are modals (?med=, ?edit=, ?refill=, ?add=1)
+app/(app)/history              History: month calendar (?month=YYYY-MM, ?day= selected day); Today shows any past day via ?date=YYYY-MM-DD
 app/(app)/insights             Insights
 app/(app)/report               Doctor report preview
 app/(app)/drugs/[din]          Drug details (Health Canada data)

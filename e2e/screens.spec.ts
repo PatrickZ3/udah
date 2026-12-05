@@ -188,3 +188,87 @@ test("desktop: the not-medical-advice note is centred at the bottom of the conte
   expect(900 - (n.y + n.height)).toBeLessThan(60); // at the bottom of the screen
   await page.screenshot({ path: "e2e/screens/meds-1440.png" });
 });
+
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`day history at ${size.width}px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto("/");
+    const strip = page.getByRole("list", { name: "This week" });
+    await expect(strip.getByRole("listitem")).toHaveCount(7);
+    await expect(strip.locator('[aria-current="date"]')).toHaveAccessibleName(/today/);
+    await page.screenshot({ path: `e2e/screens/today-strip-${size.width}.png` });
+
+    // A past day: same screen, its date as the heading, today-only cards gone.
+    const past = strip.getByRole("link").first();
+    if ((await past.getAttribute("aria-current")) !== "date") {
+      await past.click();
+      await expect(page.getByText("Viewing a past day")).toBeVisible();
+      await expect(page.getByRole("link", { name: "Back to today" })).toBeVisible();
+      await expect(page.getByText(/wasn't logged\. Did you take/)).toHaveCount(0);
+      await expect(page).toHaveURL(/\?date=\d{4}-\d{2}-\d{2}$/);
+      await page.screenshot({ path: `e2e/screens/past-day-${size.width}.png`, fullPage: true });
+    }
+
+    // Calendar button → History (this month, from today); Today stays highlighted in the nav.
+    await page.goto("/");
+    await page.getByRole("link", { name: "Open history" }).filter({ visible: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("button", { name: "Next month" })).toBeDisabled();
+
+    // Current month: today starts selected (when it has doses, which the seed guarantees).
+    await expect(page.getByRole("button", { name: /, today, / })).toHaveAttribute("aria-pressed", "true");
+
+    // Changing month starts a fresh selection: one day selected and one tab stop, or none if the month is empty.
+    await page.getByRole("link", { name: "Previous month" }).click();
+    await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
+    const selectable = await page.locator("button[data-day]").count();
+    await expect(page.locator('button[data-day][aria-pressed="true"]')).toHaveCount(Math.min(1, selectable));
+    await expect(page.locator('button[data-day][tabindex="0"]')).toHaveCount(Math.min(1, selectable));
+
+    // The rest runs on the month of 7 days ago: always seeded (30 days of history) and always has a
+    // selectable day other than its default, even on the 1st of a month.
+    const month = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(Date.now() - 7 * 86_400_000).slice(0, 7);
+    await page.goto(`/history?month=${month}`);
+    const pressed = page.locator('button[data-day][aria-pressed="true"]');
+    await expect(pressed).toHaveCount(1);
+    const defaultKey = (await pressed.getAttribute("data-day"))!;
+
+    // Tapping a day swaps the day card and writes ?day= in place (no new history entry).
+    const historyLength = await page.evaluate(() => history.length);
+    const otherKey = (await page.locator('button[data-day][aria-pressed="false"]').first().getAttribute("data-day"))!;
+    const other = page.locator(`button[data-day="${otherKey}"]`);
+    await other.click();
+    await expect(other).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(`button[data-day="${defaultKey}"]`)).toHaveAttribute("aria-pressed", "false");
+    await expect(page).toHaveURL(new RegExp(`[?&]day=${otherKey}$`));
+    expect(await page.evaluate(() => history.length), "replaceState: no new history entry").toBe(historyLength);
+    await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: /^\w+day, \w{3} \d+$/ })).toHaveText(
+      new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" }).format(new Date(`${otherKey}T00:00:00Z`)),
+    );
+
+    // Arrow keys move focus between days.
+    await other.focus();
+    await page.keyboard.press("ArrowRight"); // `other` is the first selectable day, so there's always a next one
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-day"))).not.toBe(otherKey);
+
+    // Reload keeps the day; Back from "Open this day" returns to it.
+    await page.reload();
+    await expect(other).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("link", { name: "Open this day" }).click();
+    await expect(page).toHaveURL(new RegExp(`/(\\?date=${otherKey})?$`));
+    await page.goBack();
+    await expect(other).toHaveAttribute("aria-pressed", "true");
+
+    // A ?day= outside the month (or garbage) falls back to the default.
+    for (const bad of ["2020-01-01", "nope"]) {
+      await page.goto(`/history?month=${month}&day=${bad}`);
+      await expect(page.locator(`button[data-day="${defaultKey}"]`)).toHaveAttribute("aria-pressed", "true");
+    }
+    await expect(page.getByRole("link", { name: "Open this day" })).toBeVisible();
+    await page.screenshot({ path: `e2e/screens/history-${size.width}.png`, fullPage: true });
+
+    const overflowX = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflowX).toBeLessThanOrEqual(0);
+  });
+}

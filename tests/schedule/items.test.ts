@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDoseItems, nextDoseSlot, type DoseItem } from "@/lib/schedule/items";
+import { addDays, addMonths, buildDoseItems, nextDoseSlot, pickDateKey, pickMonthKey, summariseDays, weekdayOf, type DoseItem } from "@/lib/schedule/items";
 
 const scheduleId = "11111111-2222-4333-8444-555555555555";
 const med = {
@@ -77,5 +77,65 @@ describe("nextDoseSlot", () => {
 
   it("null when nothing is left", () => {
     expect(nextDoseSlot([item("2026-01-10T13:00:00Z", "skipped")])).toBeNull();
+  });
+});
+
+describe("summariseDays", () => {
+  const tz = "America/Toronto";
+  const item = (iso: string, status: DoseItem["status"]): DoseItem => ({
+    id: iso + status,
+    medication: { id: "m", name: "Test", strength: null, unit: "tablet", instructions: null },
+    scheduledFor: new Date(iso),
+    quantity: 1,
+    status,
+    takenAt: null,
+    skipReason: null,
+    snoozedUntil: null,
+  });
+
+  it("counts taken and skipped as recorded; missed wins over not logged; today is in progress", () => {
+    const days = summariseDays(
+      [
+        item("2026-12-01T13:00:00Z", "taken"),
+        item("2026-12-01T23:00:00Z", "skipped"),
+        item("2026-12-02T13:00:00Z", "missed"),
+        item("2026-12-02T23:00:00Z", "unconfirmed"),
+        item("2026-12-03T13:00:00Z", "taken"),
+        item("2026-12-03T23:00:00Z", "unconfirmed"),
+        item("2026-12-05T13:00:00Z", "missed"),
+      ],
+      tz,
+      "2026-12-05",
+    );
+    expect([...days.values()].map((d) => [d.dateKey, d.state, `${d.recorded}/${d.total}`])).toEqual([
+      ["2026-12-01", "all-recorded", "2/2"],
+      ["2026-12-02", "missed", "0/2"],
+      ["2026-12-03", "not-logged", "1/2"],
+      ["2026-12-05", "in-progress", "0/1"],
+    ]);
+    expect(days.has("2026-12-04")).toBe(false); // no doses that day: left out
+  });
+
+  it("groups by the local day, not UTC (11:30 PM Toronto on DST-end day)", () => {
+    // 2026-11-01 is the fall-back day; 23:30 EST = 04:30Z next day.
+    const days = summariseDays([item("2026-11-02T04:30:00Z", "taken")], tz, "2026-12-05");
+    expect([...days.keys()]).toEqual(["2026-11-01"]);
+  });
+});
+
+describe("date keys", () => {
+  it("adds days across months and years; Sunday is 0", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+    expect(weekdayOf("2026-12-05")).toBe(6);
+    expect(addMonths("2026-01", -1)).toBe("2025-12");
+    expect(addMonths("2026-12", 1)).toBe("2027-01");
+  });
+
+  it("only accepts real dates up to today", () => {
+    expect(pickDateKey("2026-12-03", "2026-12-05")).toBe("2026-12-03");
+    for (const bad of ["2026-12-06", "2026-02-30", "x", undefined, ["2026-12-01"]]) expect(pickDateKey(bad, "2026-12-05")).toBe("2026-12-05");
+    expect(pickMonthKey("2026-11", "2026-12-05")).toBe("2026-11");
+    for (const bad of ["2027-01", "2026-13", "2026-1", undefined]) expect(pickMonthKey(bad, "2026-12-05")).toBe("2026-12");
   });
 });

@@ -73,7 +73,8 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
               </span>
             );
           }
-          const isActive = href === "/" ? pathname === "/" : !!pathname?.startsWith(href);
+          // History is part of Today (reached from its calendar button), so Today stays highlighted there.
+          const isActive = href === "/" ? pathname === "/" || !!pathname?.startsWith("/history") : !!pathname?.startsWith(href);
           return (
             <Link key={href} href={href} aria-current={isActive ? "page" : undefined} className={cn(item, isActive && active)}>
               <Icon className="size-6" aria-hidden="true" />
