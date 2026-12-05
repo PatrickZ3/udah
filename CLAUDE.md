@@ -31,7 +31,8 @@ Build one version at a time. Each one must work end to end before the next start
 - Next.js 16 + Tailwind 4 scaffolded (create-next-app defaults). V1 design decisions are settled in `docs/decisions.md`; step-by-step plan in `docs/v1-plan.md`.
 - V1 step 1 (foundations) done: `.env.example`, `lib/env.ts`, shadcn/ui, Atkinson Hyperlegible Next, Vitest + test-DB guard.
 - V1 step 2 (DB + auth) done: Better Auth tables migrated to dev + test branches, sign-up/in/out via Server Actions, `proxy.ts` optimistic redirect, `lib/access.ts`.
-- Next step: V1 step 3, schema + seed.
+- V1 step 3 (schema + seed) done: app tables in `lib/db/schema.ts` (migration `0001_app_tables`) on dev + test, `user_settings` row created on sign-up, `scripts/seed.ts` (demo@udah.test), DB-backed authorization tests on the test branch.
+- Next step: V1 step 4, pure schedule logic.
 
 ## Stack
 

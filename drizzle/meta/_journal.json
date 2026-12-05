@@ -8,6 +8,13 @@
       "when": 1796333763663,
       "tag": "0000_crazy_skrulls",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796429086340,
+      "tag": "0001_app_tables",
+      "breakpoints": true
     }
   ]
 }

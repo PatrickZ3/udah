@@ -39,7 +39,13 @@ export const auth = betterAuth({
   },
   databaseHooks: {
     user: {
-      create: { before: async (u) => assertTimeZone(u.timezone) },
+      create: {
+        before: async (u) => assertTimeZone(u.timezone),
+        // Every user has exactly one settings row; its column defaults are the app defaults.
+        after: async (u) => {
+          await db.insert(schema.userSettings).values({ userId: u.id }).onConflictDoNothing();
+        },
+      },
       update: { before: async (u) => assertTimeZone(u.timezone) },
     },
   },

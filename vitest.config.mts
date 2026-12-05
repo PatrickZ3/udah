@@ -14,6 +14,9 @@ export default defineConfig(({ mode }) => ({
     env: loadEnv(mode, process.cwd(), ""),
     environment: "node", // component tests opt in with `// @vitest-environment jsdom`
     globalSetup: ["./tests/global-setup.ts"],
+    setupFiles: ["./tests/setup.ts"],
+    // DB tests truncate shared tables, so test files must not run concurrently.
+    fileParallelism: false,
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules", ".next", "e2e"],
   },
