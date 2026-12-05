@@ -75,7 +75,7 @@ npx drizzle-kit migrate    # apply migrations to DATABASE_URL
 npx tsx scripts/seed.ts    # synthetic demo patient + 30 days of history
 ```
 
-Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse to run unless it's set and differs from `DATABASE_URL`), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` (`mailto:` address), `REMINDER_TOKEN_SECRET` (HMAC for notification quick-log), `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Never commit `.env*` files except `.env.example`.
+Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse to run unless it's set and differs from `DATABASE_URL`), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` (`mailto:` address), `REMINDER_TOKEN_SECRET` (HMAC for notification quick-log), `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Never commit `.env*` files except `.env.example`. Which values go where (local / Vercel Preview / Production) and the safety rules: `docs/deployment.md`. On Vercel, `BETTER_AUTH_URL` is derived from Vercel's system vars (`lib/env.ts`).
 
 ## Folder layout
 
