@@ -1,6 +1,7 @@
 import { Clock } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BeforeStartList } from "@/components/before-start-list";
 import { CekSays } from "@/components/cek-says";
 import { DAY_STATES, DayStatusIcon } from "@/components/day-status";
 import { MonthCalendar, type CalendarDay } from "@/components/month-calendar";
@@ -10,7 +11,7 @@ import { requireUser } from "@/lib/access";
 import { formatLongDay, formatTime, medLabel, recordedText } from "@/lib/format";
 import { getDoseEvents, getSettings, listMedications } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
-import { addDays, addMonths, buildDoseItems, pickMonthKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
+import { addDays, addMonths, buildDoseItems, isUntracked, pickMonthKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
 
 export const metadata = { title: "History · Udah?" };
 
@@ -50,9 +51,11 @@ async function Month({ searchParams }: { searchParams: Search }) {
   const to = dateKeyStart(isThisMonth ? addDays(todayKey, 1) : `${addMonths(month, 1)}-01`, tz);
   const scheduleIds = meds.flatMap((m) => m.schedules.map((s) => s.id));
   const events = await getDoseEvents(user.id, from, to, scheduleIds);
-  const items = buildDoseItems({ meds, events, from, to, timeZone: tz, now, missedAfterMin: settings.missedAfterMin });
-  const summaries = summariseDays(items, tz, todayKey); // only days up to today that have doses
-  const itemsByDay = Map.groupBy(items, (i) => localDateKey(i.scheduledFor, tz));
+  const items = buildDoseItems({ meds, events, from, to, timeZone: tz, now, missedAfterMin: settings.missedAfterMin, includeBeforeStart: true });
+  const summaries = summariseDays(items, tz, todayKey); // only days up to today with counted doses
+  // Unlogged doses from before a medication's start aren't counted; the day card lists them apart.
+  const itemsByDay = Map.groupBy(items.filter((i) => !isUntracked(i)), (i) => localDateKey(i.scheduledFor, tz));
+  const beforeStartByDay = Map.groupBy(items.filter(isUntracked), (i) => localDateKey(i.scheduledFor, tz));
 
   // Month totals leave today out (it's still in progress).
   const past = [...summaries.values()].filter((d) => d.dateKey < todayKey);
@@ -66,8 +69,8 @@ async function Month({ searchParams }: { searchParams: Search }) {
         : `Nothing was scheduled in ${longMonth}.`
       : `${recorded} of ${total} doses recorded ${isThisMonth ? "so far this month" : `in ${longMonth}`}.`;
 
-  const firstScheduled = meds.flatMap((m) => m.schedules.map((s) => s.effectiveFrom.getTime()));
-  const hasPrev = firstScheduled.length > 0 && month > localDateKey(new Date(Math.min(...firstScheduled)), tz).slice(0, 7);
+  // shortcut: a fixed 12 months back (days before a medication's start can be logged); revisit if users need older history.
+  const hasPrev = month > addMonths(todayKey.slice(0, 7), -12);
   const daysInMonth = Number(addDays(`${addMonths(month, 1)}-01`, -1).slice(8));
 
   const days: CalendarDay[] = Array.from({ length: daysInMonth }, (_, n) => {
@@ -78,15 +81,30 @@ async function Month({ searchParams }: { searchParams: Search }) {
       day: n + 1,
       state: s?.state ?? null,
       count: s ? `${s.recorded}/${s.total}` : "",
-      label: [formatLongDay(dateKeyStart(key, tz), tz), key === todayKey && "today", s && recordedText(s)].filter(Boolean).join(", "),
+      label: [formatLongDay(dateKeyStart(key, tz), tz), key === todayKey && "today", s ? recordedText(s) : "nothing scheduled"].filter(Boolean).join(", "),
     };
   });
-  const cards = Object.fromEntries([...summaries.values()].map((s) => [s.dateKey, <DayCard key={s.dateKey} summary={s} items={itemsByDay.get(s.dateKey) ?? []} tz={tz} todayKey={todayKey} />]));
+  const cards = Object.fromEntries(
+    days
+      .filter((d) => d.key <= todayKey)
+      .map(({ key }) => {
+        const s = summaries.get(key);
+        const beforeStart = <BeforeStartList items={beforeStartByDay.get(key) ?? []} tz={tz} linkPrefix={`/?date=${key}&`} />;
+        return [
+          key,
+          s ? (
+            <DayCard key={key} summary={s} items={itemsByDay.get(key) ?? []} tz={tz} todayKey={todayKey} beforeStart={beforeStart} />
+          ) : (
+            <EmptyDayCard key={key} dateKey={key} beforeStart={beforeStartByDay.has(key) ? beforeStart : null} />
+          ),
+        ];
+      }),
+  );
 
   // ?day= is only a starting selection: any key that isn't a selectable day of this month falls back
-  // to the latest one (today on the current month, when it has doses).
+  // to the latest day with doses (today on the current month, when it has doses).
   const rawDay = one(q.day);
-  const initial = rawDay && summaries.has(rawDay) ? rawDay : ([...summaries.keys()].at(-1) ?? null);
+  const initial = rawDay && Object.hasOwn(cards, rawDay) ? rawDay : ([...summaries.keys()].at(-1) ?? null);
 
   return (
     // key: a new month mounts a fresh calendar, so its selection starts from `initial` again.
@@ -105,8 +123,31 @@ async function Month({ searchParams }: { searchParams: Search }) {
   );
 }
 
+/** A day up to today with nothing scheduled: the way in is adding a medication that started then. */
+function EmptyDayCard({ dateKey, beforeStart }: { dateKey: string; beforeStart: React.ReactNode }) {
+  return (
+    <section aria-labelledby={`day-${dateKey}`} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+      <h2 id={`day-${dateKey}`} className="text-xl font-bold">
+        {utcFormat(dateKey, { weekday: "long", month: "short", day: "numeric" })}
+      </h2>
+      {beforeStart ?? <EmptyDayHint dateKey={dateKey} />}
+    </section>
+  );
+}
+
+function EmptyDayHint({ dateKey }: { dateKey: string }) {
+  return (
+    <>
+      <p>Nothing scheduled on this day. Taking something back then? Add it with this day as its start date, then log the doses.</p>
+      <Link href={`/?add=1&start=${dateKey}`} scroll={false} className={buttonVariants({ className: "w-full" })}>
+        Add a medication from this day
+      </Link>
+    </>
+  );
+}
+
 /** The selected day: its status line, each dose like a Recent log row, and a way into that day. */
-function DayCard({ summary: s, items, tz, todayKey }: { summary: DaySummary; items: DoseItem[]; tz: string; todayKey: string }) {
+function DayCard({ summary: s, items, tz, todayKey, beforeStart }: { summary: DaySummary; items: DoseItem[]; tz: string; todayKey: string; beforeStart: React.ReactNode }) {
   return (
     <section aria-labelledby={`day-${s.dateKey}`} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
       <div className="flex flex-col gap-1">
@@ -129,6 +170,7 @@ function DayCard({ summary: s, items, tz, todayKey }: { summary: DaySummary; ite
           </li>
         ))}
       </ul>
+      {beforeStart}
       <Link href={s.dateKey === todayKey ? "/" : `/?date=${s.dateKey}`} className={buttonVariants({ className: "w-full" })}>
         Open this day
       </Link>

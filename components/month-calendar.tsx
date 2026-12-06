@@ -10,7 +10,7 @@ import type { DayState } from "@/lib/schedule/items";
 export type CalendarDay = {
   key: string; // "YYYY-MM-DD"
   day: number;
-  state: DayState | null; // null = nothing to show (no doses, before the first medication, or future)
+  state: DayState | null; // null = no doses (days up to today are still selectable, to add a medication from then)
   count: string; // "3/4"
   label: string; // "Tuesday, November 17, 3 of 4 recorded, 1 missed"
 };
@@ -44,7 +44,7 @@ export function MonthCalendar(props: {
 }) {
   const { title, days, leadingBlanks, todayKey, cards, prevHref, nextHref, cek } = props;
   const [selected, setSelected] = useState(props.initial);
-  const tabStop = selected ?? days.find((d) => d.state)?.key;
+  const tabStop = selected ?? days.find((d) => d.key <= todayKey)?.key;
 
   function select(key: string) {
     setSelected(key);
@@ -59,7 +59,7 @@ export function MonthCalendar(props: {
     if (!step) return;
     e.preventDefault();
     for (let i = index + step; i >= 0 && i < days.length; i += step) {
-      if (days[i].state) return e.currentTarget.closest("ul")?.querySelector<HTMLButtonElement>(`[data-day="${days[i].key}"]`)?.focus();
+      if (days[i].key <= todayKey) return e.currentTarget.closest("ul")?.querySelector<HTMLButtonElement>(`[data-day="${days[i].key}"]`)?.focus();
     }
   }
 
@@ -97,6 +97,7 @@ export function MonthCalendar(props: {
               <DayCell
                 day={d}
                 isToday={d.key === todayKey}
+                todayKey={todayKey}
                 selected={d.key === selected}
                 tabIndex={d.key === tabStop ? 0 : -1}
                 onSelect={() => select(d.key)}
@@ -126,13 +127,14 @@ const cellBase = "flex h-[62px] w-full max-w-20 min-w-11 flex-col items-center j
 function DayCell(props: {
   day: CalendarDay;
   isToday: boolean;
+  todayKey: string;
   selected: boolean;
   tabIndex: number;
   onSelect: () => void;
   onKeyDown: (e: React.KeyboardEvent) => void;
 }) {
   const { day: d, isToday, selected } = props;
-  if (!d.state) {
+  if (!d.state && d.key > props.todayKey) {
     return <span className={`${cellBase} text-lg text-ink-muted`}>{d.day}</span>;
   }
   const tone = selected ? "bg-primary text-white" : isToday ? "text-primary hover:bg-surface-muted" : "text-ink hover:bg-surface-muted";
@@ -148,8 +150,12 @@ function DayCell(props: {
       className={`${cellBase} ${tone} focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none`}
     >
       <span className="text-lg leading-none font-bold">{d.day}</span>
-      <DayStatusIcon state={d.state} inverse={selected} />
-      <span className={`hidden text-sm font-bold lg:block ${selected ? "" : DAY_STATES[d.state].className}`}>{d.count}</span>
+      {d.state && (
+        <>
+          <DayStatusIcon state={d.state} inverse={selected} />
+          <span className={`hidden text-sm font-bold lg:block ${selected ? "" : DAY_STATES[d.state].className}`}>{d.count}</span>
+        </>
+      )}
     </button>
   );
 }

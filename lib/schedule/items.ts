@@ -1,4 +1,4 @@
-import { expandSchedules, localDateKey, occurrenceId, type ScheduleRule } from "@/lib/schedule/expand";
+import { expandBeforeStart, expandSchedules, firstVersion, localDateKey, localDayStart, occurrenceId, type ScheduleRule } from "@/lib/schedule/expand";
 import { doseStatus, type DoseStatus } from "@/lib/schedule/status";
 
 type Med = { id: string; name: string; strength: string | null; unit: string; instructions: string | null; schedules: (ScheduleRule & { medicationId: string })[] };
@@ -14,11 +14,16 @@ export type DoseItem = {
   takenAt: Date | null;
   skipReason: string | null;
   snoozedUntil: Date | null;
+  beforeStart: boolean; // before the medication's first schedule version started (only shown on past days)
 };
 
 const key = (scheduleId: string, at: Date) => `${scheduleId}@${at.getTime()}`;
 
-/** Every scheduled dose in [from, to) with its computed status (core rules 1–2). */
+/**
+ * Every scheduled dose in [from, to) with its computed status (core rules 1–2). Doses from
+ * before a medication's start are included when logged (they're records), and unlogged ones
+ * only with `includeBeforeStart`, on days before today, so they can be logged late.
+ */
 export function buildDoseItems(args: {
   meds: Med[];
   events: Event[];
@@ -28,18 +33,24 @@ export function buildDoseItems(args: {
   timeZone: string;
   now: Date;
   missedAfterMin: number;
+  includeBeforeStart?: boolean;
 }): DoseItem[] {
   const { meds, from, to, timeZone, now, missedAfterMin } = args;
   const events = new Map(args.events.map((e) => [key(e.scheduleId, e.scheduledFor), e]));
   const snoozes = new Map((args.snoozes ?? []).map((s) => [key(s.scheduleId, s.scheduledFor), s.snoozedUntil]));
   const medBySchedule = new Map(meds.flatMap((m) => m.schedules.map((s) => [s.id, m] as const)));
 
-  return expandSchedules(
-    meds.flatMap((m) => m.schedules),
-    from,
-    to,
-    timeZone,
-  ).map((o) => {
+  const todayStart = localDayStart(now, timeZone);
+  const before = meds
+    .flatMap((m) => firstVersion(m.schedules))
+    .flatMap((r) => expandBeforeStart(r, from, to, timeZone))
+    .filter((o) => events.has(key(o.scheduleId, o.scheduledFor)) || (args.includeBeforeStart && o.scheduledFor < todayStart));
+  const tagged = [
+    ...expandSchedules(meds.flatMap((m) => m.schedules), from, to, timeZone).map((o) => ({ ...o, beforeStart: false })),
+    ...before.map((o) => ({ ...o, beforeStart: true })),
+  ].sort((a, b) => a.scheduledFor.getTime() - b.scheduledFor.getTime());
+
+  return tagged.map((o) => {
     const med = medBySchedule.get(o.scheduleId)!;
     const event = events.get(key(o.scheduleId, o.scheduledFor));
     return {
@@ -51,6 +62,7 @@ export function buildDoseItems(args: {
       takenAt: event?.takenAt ?? null,
       skipReason: event?.skipReason ?? null,
       snoozedUntil: event ? null : (snoozes.get(key(o.scheduleId, o.scheduledFor)) ?? null),
+      beforeStart: o.beforeStart,
     };
   });
 }
@@ -60,12 +72,16 @@ export function buildDoseItems(args: {
  * time. Missed and logged doses are excluded. Items must be in time order (as built).
  */
 export function nextDoseSlot(items: DoseItem[]): { at: Date; dueNow: boolean; items: DoseItem[] } | null {
-  const pending = items.filter((i) => i.status === "upcoming" || i.status === "unconfirmed");
+  const pending = items.filter((i) => !i.beforeStart && (i.status === "upcoming" || i.status === "unconfirmed"));
   if (pending.length === 0) return null;
   const at = pending[0].scheduledFor;
   const slot = pending.filter((i) => i.scheduledFor.getTime() === at.getTime());
   return { at, dueNow: slot.some((i) => i.status === "unconfirmed"), items: slot };
 }
+
+export const isRecorded = (i: DoseItem) => i.status === "taken" || i.status === "skipped";
+/** A dose from before the medication's start that the user hasn't logged: listed apart, never counted. */
+export const isUntracked = (i: DoseItem) => i.beforeStart && !isRecorded(i);
 
 export type DayState = "all-recorded" | "missed" | "not-logged" | "in-progress";
 export type DaySummary = { dateKey: string; recorded: number; total: number; missed: number; notLogged: number; state: DayState };
@@ -77,10 +93,11 @@ export type DaySummary = { dateKey: string; recorded: number; total: number; mis
 export function summariseDays(items: DoseItem[], timeZone: string, todayKey: string): Map<string, DaySummary> {
   const days = new Map<string, DaySummary>();
   for (const item of items) {
+    if (isUntracked(item)) continue; // neutral until the user logs it
     const dateKey = localDateKey(item.scheduledFor, timeZone);
     const day = days.get(dateKey) ?? { dateKey, recorded: 0, total: 0, missed: 0, notLogged: 0, state: "all-recorded" };
     day.total++;
-    if (item.status === "taken" || item.status === "skipped") day.recorded++;
+    if (isRecorded(item)) day.recorded++;
     else if (item.status === "missed") day.missed++;
     else day.notLogged++;
     days.set(dateKey, day);

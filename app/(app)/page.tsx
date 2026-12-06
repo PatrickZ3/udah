@@ -2,6 +2,7 @@ import { CalendarDays, CircleAlert, Ellipsis, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Cek, type CekMood } from "@/components/Cek";
+import { BeforeStartList } from "@/components/before-start-list";
 import { CekSays } from "@/components/cek-says";
 import { LiveStatus, MarkTakenButton } from "@/components/dose-controls";
 import { QueryModals } from "@/components/query-modals";
@@ -13,7 +14,7 @@ import { requireUser } from "@/lib/access";
 import { formatDay, formatLongDay, formatQuantity, formatTime, localHour, medLabel, partOfDay, recordedText } from "@/lib/format";
 import { activeSchedules, getActiveSnoozes, getDoseEvents, getSettings, getUnitsLeft, listMedications } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
-import { addDays, buildDoseItems, nextDoseSlot, pickDateKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
+import { addDays, buildDoseItems, isRecorded, isUntracked, nextDoseSlot, pickDateKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
 import { canLogAt } from "@/lib/schedule/status";
 import { supplyStatus } from "@/lib/supply";
 
@@ -45,7 +46,6 @@ const longWeekday = utcFormat({ weekday: "long" });
 const keyDate = (key: string) => new Date(`${key}T00:00:00Z`);
 
 const greeting = (hour: number) => (hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening");
-const isLogged = (i: DoseItem) => i.status === "taken" || i.status === "skipped";
 const card = "rounded-card border border-border bg-surface";
 
 async function Today({ searchParams }: { searchParams: Search }) {
@@ -72,9 +72,13 @@ async function Today({ searchParams }: { searchParams: Search }) {
     getUnitsLeft(user.id, meds),
   ]);
 
-  const items = buildDoseItems({ meds, events, snoozes, from, to, timeZone: tz, now, missedAfterMin: settings.missedAfterMin });
-  const todays = items.filter((i) => i.scheduledFor >= dayStart && i.scheduledFor < dayEnd);
-  const fromYesterday = isToday ? items.filter((i) => i.scheduledFor >= prevDayStart && i.scheduledFor < dayStart && !isLogged(i)) : [];
+  const all = buildDoseItems({ meds, events, snoozes, from, to, timeZone: tz, now, missedAfterMin: settings.missedAfterMin, includeBeforeStart: true });
+  // Unlogged doses from before a medication's start are listed apart and never counted.
+  const items = all.filter((i) => !isUntracked(i));
+  const onDay = (i: DoseItem) => i.scheduledFor >= dayStart && i.scheduledFor < dayEnd;
+  const todays = items.filter(onDay);
+  const beforeStart = all.filter((i) => isUntracked(i) && onDay(i));
+  const fromYesterday = isToday ? items.filter((i) => i.scheduledFor >= prevDayStart && i.scheduledFor < dayStart && !isRecorded(i)) : [];
   const days = summariseDays(
     items.filter((i) => i.scheduledFor >= weekStart),
     tz,
@@ -128,6 +132,7 @@ async function Today({ searchParams }: { searchParams: Search }) {
           <Cek mood="hello" />
           <h2 className="text-xl font-bold">Hi! Let&apos;s add your first medication.</h2>
           <p>Add what you take and when. Udah? will show your doses here each day.</p>
+          <p className="text-ink-muted">Started before today? Pick that start date and you can log the earlier days too.</p>
           <Link href="/?add=1" scroll={false} className={buttonVariants()}>
             <Plus aria-hidden="true" /> Add medication
           </Link>
@@ -170,7 +175,10 @@ async function Today({ searchParams }: { searchParams: Search }) {
           {/* @container: dose cards lay out by their own width (row when wide enough), not the viewport. */}
           <div data-testid="today-list" className="@container flex flex-col gap-[18px] lg:col-start-1 lg:row-start-2">
             {fromYesterday.length > 0 && <YesterdayCheckIn items={fromYesterday} tz={tz} />}
-            <TodaySlots items={todays} tz={tz} now={now} soundEnabled={settings.soundEnabled} linkPrefix={linkPrefix} isToday={isToday} />
+            {(todays.length > 0 || beforeStart.length === 0) && (
+              <TodaySlots items={todays} tz={tz} now={now} soundEnabled={settings.soundEnabled} linkPrefix={linkPrefix} isToday={isToday} dateKey={dateKey} />
+            )}
+            <BeforeStartList items={beforeStart} tz={tz} linkPrefix={linkPrefix} />
           </div>
         </div>
       )}
@@ -180,14 +188,14 @@ async function Today({ searchParams }: { searchParams: Search }) {
 
 /** Cek's one line for the day (phone only, as in the mockups). Generic: no drug names. */
 function CekBubble({ items, tz, now }: { items: DoseItem[]; tz: string; now: Date }) {
-  const due = items.find((i) => !isLogged(i) && i.scheduledFor <= now);
+  const due = items.find((i) => !isRecorded(i) && i.scheduledFor <= now);
   const next = items.find((i) => i.status === "upcoming");
   let mood: CekMood = "sleepy";
   let text = "Nothing scheduled today. Rest easy.";
   if (due) {
     mood = "udah";
     text = `Cek, cek! Udah? Your ${formatTime(due.scheduledFor, tz)} medications are due.`;
-  } else if (items.length > 0 && items.every(isLogged)) {
+  } else if (items.length > 0 && items.every(isRecorded)) {
     mood = "taken";
     text = "Semua beres! Every dose is done today.";
   } else if (next) {
@@ -203,7 +211,7 @@ function CekBubble({ items, tz, now }: { items: DoseItem[]; tz: string; now: Dat
 
 /** Today: "2 doses left today / 2 of 4 recorded". A past day: "3 of 4 recorded / 1 missed". */
 function DayProgress({ items, summary, isToday }: { items: DoseItem[]; summary?: DaySummary; isToday: boolean }) {
-  const logged = items.filter(isLogged).length;
+  const logged = items.filter(isRecorded).length;
   if (isToday) {
     const left = items.length - logged;
     const title = left === 0 ? "All done today" : `${left} ${left === 1 ? "dose" : "doses"} left today`;
@@ -309,18 +317,26 @@ function YesterdayCheckIn({ items, tz }: { items: DoseItem[]; tz: string }) {
   );
 }
 
-type SlotsProps = { items: DoseItem[]; tz: string; now: Date; soundEnabled: boolean; linkPrefix: string; isToday: boolean };
+type SlotsProps = { items: DoseItem[]; tz: string; now: Date; soundEnabled: boolean; linkPrefix: string; isToday: boolean; dateKey: string };
 
-function TodaySlots({ items, tz, now, soundEnabled, linkPrefix, isToday }: SlotsProps) {
+function TodaySlots({ items, tz, now, soundEnabled, linkPrefix, isToday, dateKey }: SlotsProps) {
   if (items.length === 0) {
-    return <p className={`${card} p-5`}>Nothing scheduled {isToday ? "for today" : "on this day"}.</p>;
+    if (isToday) return <p className={`${card} p-5`}>Nothing scheduled for today.</p>;
+    return (
+      <section className={`${card} flex flex-col items-start gap-3 p-5`}>
+        <p>Nothing scheduled on this day.</p>
+        <Link href={`${linkPrefix}add=1&start=${dateKey}`} scroll={false} className={buttonVariants({ variant: "outline" })}>
+          <Plus aria-hidden="true" /> Add a medication from this day
+        </Link>
+      </section>
+    );
   }
   const slots = Map.groupBy(items, (i) => i.scheduledFor.getTime());
   return (
     <>
       {[...slots].map(([t, slotItems]) => {
         const at = new Date(t);
-        const dueNow = slotItems.some((i) => !isLogged(i) && i.scheduledFor <= now && i.status !== "missed");
+        const dueNow = slotItems.some((i) => !isRecorded(i) && i.scheduledFor <= now && i.status !== "missed");
         return (
           <section key={t} aria-labelledby={`slot-${t}`} className="flex flex-col gap-3">
             <h2 id={`slot-${t}`} className="font-bold tracking-wide text-ink-muted uppercase">
@@ -339,9 +355,9 @@ function TodaySlots({ items, tz, now, soundEnabled, linkPrefix, isToday }: Slots
   );
 }
 
-function DoseCard({ item, tz, now, soundEnabled, linkPrefix }: Omit<SlotsProps, "items" | "isToday"> & { item: DoseItem }) {
+function DoseCard({ item, tz, now, soundEnabled, linkPrefix }: Omit<SlotsProps, "items" | "isToday" | "dateKey"> & { item: DoseItem }) {
   const label = medLabel(item.medication);
-  const logged = isLogged(item);
+  const logged = isRecorded(item);
   const actionable = !logged && canLogAt(item.scheduledFor, now);
   const sub = [formatQuantity(item.quantity, item.medication.unit), item.medication.instructions].filter(Boolean).join(" · ");
   const detail = item.takenAt ? formatTime(item.takenAt, tz) : item.skipReason ? `· ${item.skipReason}` : undefined;

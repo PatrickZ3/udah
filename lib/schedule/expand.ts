@@ -93,6 +93,25 @@ export function expandSchedules(
     .sort((a, b) => a.scheduledFor.getTime() - b.scheduledFor.getTime());
 }
 
+/**
+ * The medication's first schedule version: the rows (one per dose time) with the earliest
+ * effectiveFrom. Days before it are "before you started tracking".
+ */
+export function firstVersion<R extends Pick<ScheduleRule, "effectiveFrom">>(rules: R[]): R[] {
+  const first = Math.min(...rules.map((r) => r.effectiveFrom.getTime()));
+  return rules.filter((r) => r.effectiveFrom.getTime() === first);
+}
+
+/**
+ * Doses a first-version rule would have had before it started, in [from, min(to, start)).
+ * The end date still applies. Only for logging days before the user started tracking.
+ */
+export function expandBeforeStart(rule: ScheduleRule, from: Date, to: Date, timeZone: string): Occurrence[] {
+  const end = new Date(Math.min(to.getTime(), rule.effectiveFrom.getTime()));
+  if (from >= end) return [];
+  return expandSchedule({ ...rule, startDate: "0000-01-01", effectiveFrom: new Date(0) }, from, end, timeZone);
+}
+
 export function occurrenceId(o: Pick<Occurrence, "scheduleId" | "scheduledFor">): string {
   return `${o.scheduleId}_${Math.floor(o.scheduledFor.getTime() / 1000)}`;
 }

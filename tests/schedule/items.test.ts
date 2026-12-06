@@ -44,6 +44,42 @@ describe("buildDoseItems", () => {
     ]);
     expect(items[0].id).toBe(`${scheduleId}_1768050000`);
   });
+
+  describe("before the start date (2026-01-01)", () => {
+    const base = {
+      meds: [med],
+      from: new Date("2025-12-30T05:00:00Z"),
+      to: new Date("2026-01-02T05:00:00Z"),
+      timeZone: "America/Toronto",
+      now: new Date("2026-01-05T15:00:00Z"),
+      missedAfterMin: 120,
+    };
+    const days = (items: DoseItem[]) => items.map((i) => [i.scheduledFor.toISOString().slice(0, 10), i.beforeStart]);
+
+    it("leaves unlogged days out unless asked", () => {
+      expect(days(buildDoseItems({ ...base, events: [] }))).toEqual([["2026-01-01", false]]);
+    });
+
+    it("always includes a logged one, flagged", () => {
+      const events = [{ scheduleId, scheduledFor: new Date("2025-12-30T13:00:00Z"), status: "taken" as const, takenAt: null, skipReason: null }];
+      const items = buildDoseItems({ ...base, events });
+      expect(days(items)).toEqual([["2025-12-30", true], ["2026-01-01", false]]);
+      expect(items[0].status).toBe("taken");
+    });
+
+    it("includes unlogged ones with includeBeforeStart, but never today", () => {
+      expect(days(buildDoseItems({ ...base, events: [], includeBeforeStart: true }))).toEqual([["2025-12-30", true], ["2025-12-31", true], ["2026-01-01", false]]);
+      const now = new Date("2025-12-31T20:00:00Z"); // Dec 31 local: a future start, today is before it
+      expect(days(buildDoseItems({ ...base, events: [], now, includeBeforeStart: true }))).toEqual([["2025-12-30", true], ["2026-01-01", false]]);
+    });
+
+    it("uses only the first schedule version", () => {
+      const later = { ...med.schedules[0], id: "99999999-2222-4333-8444-555555555555", startDate: "2026-01-01", effectiveFrom: new Date("2026-01-01T12:00:00Z") };
+      const twoVersions = { ...med, schedules: [{ ...med.schedules[0], effectiveTo: later.effectiveFrom }, later] };
+      const items = buildDoseItems({ ...base, meds: [twoVersions], events: [], includeBeforeStart: true });
+      expect(items.filter((i) => i.beforeStart).every((i) => i.id.startsWith(scheduleId))).toBe(true);
+    });
+  });
 });
 
 describe("nextDoseSlot", () => {
@@ -56,6 +92,7 @@ describe("nextDoseSlot", () => {
     takenAt: null,
     skipReason: null,
     snoozedUntil: null,
+    beforeStart: false,
   });
 
   it("skips logged and missed doses, groups the doses at the next time", () => {
@@ -82,6 +119,13 @@ describe("nextDoseSlot", () => {
 
 describe("summariseDays", () => {
   const tz = "America/Toronto";
+
+  it("ignores unlogged doses from before the start, counts logged ones", () => {
+    const at = (iso: string, status: DoseItem["status"]) => ({ ...item(iso, status), beforeStart: true });
+    const days = summariseDays([at("2026-12-01T13:00:00Z", "missed"), at("2026-12-02T13:00:00Z", "taken")], tz, "2026-12-05");
+    expect([...days.keys()]).toEqual(["2026-12-02"]);
+    expect(days.get("2026-12-02")).toMatchObject({ recorded: 1, total: 1, state: "all-recorded" });
+  });
   const item = (iso: string, status: DoseItem["status"]): DoseItem => ({
     id: iso + status,
     medication: { id: "m", name: "Test", strength: null, unit: "tablet", instructions: null },
@@ -91,6 +135,7 @@ describe("summariseDays", () => {
     takenAt: null,
     skipReason: null,
     snoozedUntil: null,
+    beforeStart: false,
   });
 
   it("counts taken and skipped as recorded; missed wins over not logged; today is in progress", () => {

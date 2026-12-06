@@ -14,6 +14,7 @@ export type LogDoseFormProps = {
   initialTakenAt: string; // datetime-local value
   nowLocal: string;
   scheduledLocal: string;
+  moveStart?: { startedOn: string; thisDay: string }; // a dose from before the medication's start date
   onSaved: (saved: NonNullable<DoseFormState["saved"]>) => void;
 };
 
@@ -76,6 +77,23 @@ export function LogDoseForm({ onSaved, ...props }: LogDoseFormProps) {
                 {r}
               </Choice>
             ))}
+          </div>
+        </fieldset>
+      )}
+
+      {props.moveStart && (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-1 text-lg font-bold">Count from {props.moveStart.thisDay}?</legend>
+          <p className="text-ink-muted">
+            You started tracking this on {props.moveStart.startedOn}. Counting from {props.moveStart.thisDay} adds the days in between to your history; any you don&apos;t fill in show as not logged.
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Choice type="radio" name="moveStart" value="no" defaultChecked>
+              No, just this dose
+            </Choice>
+            <Choice type="radio" name="moveStart" value="yes">
+              Yes, count from {props.moveStart.thisDay}
+            </Choice>
           </div>
         </fieldset>
       )}

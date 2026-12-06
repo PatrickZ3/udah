@@ -1,13 +1,14 @@
 "use server";
 
 import { TZDate } from "@date-fns/tz";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { db } from "@/lib/db/client";
-import { doseEvents, doseSnoozes } from "@/lib/db/schema";
+import { doseEvents, doseSnoozes, schedules } from "@/lib/db/schema";
 import { loadOccurrence } from "@/lib/occurrence";
+import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { canLogAt } from "@/lib/schedule/status";
 import { SKIP_REASONS, SNOOZE_MINUTES } from "@/lib/validation/dose";
 
@@ -67,22 +68,27 @@ function parseLocalDateTime(value: string, timeZone: string): Date | null {
   return new Date(new TZDate(y, mo - 1, d, h, mi, timeZone).getTime());
 }
 
+const moveStartSchema = z.enum(["yes", "no"]).default("no");
+
 export async function logDose(occurrenceId: string, _prev: DoseFormState, formData: FormData): Promise<DoseFormState> {
   const user = await requireUser();
-  const { schedule, scheduledFor } = await loadOccurrence(user.id, user.timezone, occurrenceId);
+  const { schedule, scheduledFor, beforeStart, firstVersionIds } = await loadOccurrence(user.id, user.timezone, occurrenceId);
   const now = new Date();
   if (!canLogAt(scheduledFor, now)) return { error: "You can log a dose from 1 hour before it's due." };
 
   const parsed = logSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Choose taken or skipped" };
   const input = parsed.data;
+  const moveStart = moveStartSchema.safeParse(formData.get("moveStart") ?? undefined);
+  if (!moveStart.success) return { error: "Choose whether to count from this day" };
   const existing = await db.query.doseEvents.findFirst({
     columns: { status: true },
     where: and(eq(doseEvents.userId, user.id), eq(doseEvents.scheduleId, schedule.id), eq(doseEvents.scheduledFor, scheduledFor)),
   });
 
+  let row: typeof doseEvents.$inferInsert;
   if (input.status === "skipped") {
-    await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "skipped", skipReason: input.skipReason });
+    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "skipped", skipReason: input.skipReason };
   } else {
     let takenAt = input.when === "scheduled" ? scheduledFor : now;
     if (input.when === "other") {
@@ -92,11 +98,27 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
       if (!canLogAt(scheduledFor, t)) return { error: "That's more than 1 hour before the dose was due" };
       takenAt = t;
     }
-    await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt });
+    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt };
+  }
+  const moveBack = beforeStart && moveStart.data === "yes";
+  if (moveBack) {
+    // The one in-place schedule edit (decision M): nothing can be recorded before the start, so
+    // moving the first version's start back changes no history; earlier days just start counting.
+    const day = localDateKey(scheduledFor, user.timezone);
+    await db.batch([
+      db
+        .update(schedules)
+        .set({ startDate: day, effectiveFrom: dateKeyStart(day, user.timezone) })
+        .where(and(eq(schedules.userId, user.id), inArray(schedules.id, firstVersionIds))),
+      upsertEvent(row),
+    ]);
+  } else {
+    await upsertEvent(row);
   }
   await clearSnooze(schedule.id, scheduledFor);
   done();
-  return { saved: { status: input.status, wasNew: !existing } };
+  // wasNew drives the Undo toast; moving the start is permanent, so no Undo is offered then.
+  return { saved: { status: input.status, wasNew: !existing && !moveBack } };
 }
 
 /** Snooze never writes dose_events; the dose stays unconfirmed (decision #4 / A). */

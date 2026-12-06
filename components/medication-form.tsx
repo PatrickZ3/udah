@@ -158,11 +158,14 @@ export function MedicationForm({
 
       <div className="grid grid-cols-2 gap-3">
         <Field id="startDate" label="Start date">
-          <Input id="startDate" name="startDate" type="date" defaultValue={defaults.startDate} required />
+          <Input id="startDate" name="startDate" type="date" defaultValue={defaults.startDate} aria-describedby="startDate-hint" required />
         </Field>
         <Field id="endDate" label="End date (optional)">
           <Input id="endDate" name="endDate" type="date" defaultValue={defaults.endDate} />
         </Field>
+        <p id="startDate-hint" className="col-span-2 text-ink-muted">
+          Started before today? Pick that date to log the earlier days.
+        </p>
       </div>
 
       <Field id="instructions" label="Notes (optional)">
