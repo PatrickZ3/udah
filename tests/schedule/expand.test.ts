@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  expandBeforeStart,
   expandSchedule,
+  firstVersion,
   expandSchedules,
   occurrenceId,
   parseOccurrenceId,
@@ -128,6 +130,33 @@ describe("expandSchedule", () => {
       expect(out).toHaveLength(23);
       expect(new Set(out.map((o) => o.scheduledFor.getTime())).size).toBe(23);
     });
+  });
+});
+
+describe("before the start", () => {
+  // Starts Mar 10 (EDT); Mar 8 is spring-forward day in Toronto.
+  const started = rule({ startDate: "2026-03-10", effectiveFrom: new Date("2026-03-10T04:00:00Z") });
+  const before = (r: ScheduleRule, from: string, to: string) =>
+    expandBeforeStart(r, new Date(from), new Date(to), TZ).map((o) => o.scheduledFor.toISOString());
+
+  it("expands up to the start, across a DST change", () => {
+    expect(before(started, "2026-03-07T05:00:00Z", "2026-03-12T04:00:00Z")).toEqual([
+      "2026-03-07T13:00:00.000Z",
+      "2026-03-08T12:00:00.000Z",
+      "2026-03-09T12:00:00.000Z",
+    ]);
+  });
+
+  it("keeps the end date and returns nothing for a window after the start", () => {
+    expect(before({ ...started, endDate: "2026-03-08" }, "2026-03-07T05:00:00Z", "2026-03-12T04:00:00Z")).toHaveLength(2);
+    expect(before(started, "2026-03-10T04:00:00Z", "2026-03-12T04:00:00Z")).toEqual([]);
+  });
+
+  it("firstVersion keeps every row of the earliest version", () => {
+    const a = rule({ id: "a", effectiveFrom: new Date("2026-01-01T05:00:00Z") });
+    const b = rule({ id: "b", effectiveFrom: new Date("2026-01-01T05:00:00Z"), timeOfDay: "20:00:00" });
+    const c = rule({ id: "c", effectiveFrom: new Date("2026-02-01T05:00:00Z") });
+    expect(firstVersion([c, a, b]).map((r) => r.id)).toEqual(["a", "b"]);
   });
 });
 

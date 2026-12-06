@@ -46,7 +46,11 @@ export function DoseSheet({ view }: { view: DoseView | null }) {
             {view.medication.instructions && ` ${view.medication.instructions}`}
           </p>
           <p className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={view.status} detail={view.event?.takenAt ? formatTime(view.event.takenAt, tz) : (view.event?.skipReason ?? undefined)} />
+            {view.startedOn && !view.event ? (
+              <span className="text-ink-muted">Before you started tracking · not counted</span>
+            ) : (
+              <StatusBadge status={view.status} detail={view.event?.takenAt ? formatTime(view.event.takenAt, tz) : (view.event?.skipReason ?? undefined)} />
+            )}
             {view.snoozedUntil && <span className="text-ink-muted">· snoozed until {formatTime(view.snoozedUntil, tz)}</span>}
           </p>
         </div>
@@ -56,6 +60,7 @@ export function DoseSheet({ view }: { view: DoseView | null }) {
         <LogDoseForm
           occurrenceId={id}
           {...view.form}
+          moveStart={view.startedOn ? { startedOn: formatDay(view.startedOn, tz), thisDay: formatDay(view.scheduledFor, tz) } : undefined}
           onSaved={(saved) => {
             if (saved.status === "taken" && saved.wasNew) celebrateTaken(id);
             else showToast("Saved");

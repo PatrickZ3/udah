@@ -115,6 +115,56 @@ describe("dose actions", () => {
   });
 });
 
+describe("doses before the start date (2026-01-01)", () => {
+  const before = new Date("2025-12-20T13:00:00Z"); // Dec 20, 8 AM Toronto
+  const taken = { status: "taken", when: "other", takenAtLocal: "2025-12-20T08:10" };
+
+  it("'No, just this dose' records it and leaves the start alone", async () => {
+    const { scheduleId } = await userWithSchedule("a");
+    as("a");
+    expect(await logDose(occurrenceId({ scheduleId, scheduledFor: before }), {}, form(taken))).toEqual({ saved: { status: "taken", wasNew: true } });
+    expect(await db.$count(s.doseEvents)).toBe(1);
+    const [row] = await db.select().from(s.schedules);
+    expect(row.startDate).toBe("2026-01-01");
+  });
+
+  it("'Yes' moves the first version's start back to that day", async () => {
+    const { scheduleId } = await userWithSchedule("a");
+    as("a");
+    // Moving the start is permanent, so the save offers no Undo (wasNew: false).
+    expect(await logDose(occurrenceId({ scheduleId, scheduledFor: before }), {}, form({ ...taken, moveStart: "yes" }))).toEqual({ saved: { status: "taken", wasNew: false } });
+    const [row] = await db.select().from(s.schedules);
+    expect(row).toMatchObject({ startDate: "2025-12-20", effectiveFrom: new Date("2025-12-20T05:00:00Z") });
+    expect(await db.$count(s.doseEvents)).toBe(1);
+  });
+
+  it("rejects a time before the start on a later schedule version", async () => {
+    const { medicationId } = await userWithSchedule("a");
+    const laterId = crypto.randomUUID();
+    await db.insert(s.schedules).values({
+      id: laterId,
+      userId: "a",
+      medicationId,
+      kind: "daily",
+      timeOfDay: "08:00",
+      quantity: 1,
+      startDate: "2026-01-01",
+      effectiveFrom: new Date("2026-02-01T05:00:00Z"),
+    });
+    as("a");
+    await expect(takeNow(occurrenceId({ scheduleId: laterId, scheduledFor: before }))).rejects.toThrow("Not found");
+  });
+
+  it("A cannot log B's dose from before the start", async () => {
+    await userWithSchedule("a");
+    const b = await userWithSchedule("b");
+    as("a");
+    await expect(logDose(occurrenceId({ scheduleId: b.scheduleId, scheduledFor: before }), {}, form({ ...taken, moveStart: "yes" }))).rejects.toThrow("Not found");
+    const [row] = await db.select().from(s.schedules).where(eq(s.schedules.id, b.scheduleId));
+    expect(row.startDate).toBe("2026-01-01");
+  });
+});
+
 describe("undo and settings", () => {
   it("Undo after one-tap Taken leaves no record (back to not logged)", async () => {
     const { scheduleId } = await userWithSchedule("a");

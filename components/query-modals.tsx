@@ -9,6 +9,8 @@ import { loadDoseView } from "@/lib/dose-view";
 import { medLabel } from "@/lib/format";
 import { editMedicationDefaults, newMedicationDefaults } from "@/lib/medication-defaults";
 import { getMedication } from "@/lib/queries";
+import { localDateKey } from "@/lib/schedule/expand";
+import { pickDateKey } from "@/lib/schedule/items";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -71,10 +73,12 @@ export async function QueryModals({ searchParams }: { searchParams: Search }) {
     );
   }
 
+  // ?start= prefills the start date (an empty past day links here); future or bad values fall back to today.
+  const start = pickDateKey(one(q.start), localDateKey(new Date(), user.timezone));
   return (
-    <UrlModal key="add" param="add" title="Add medication">
+    <UrlModal key="add" param="add" extra={["start"]} title="Add medication">
       {/* On success createMedication redirects to the new medication's modal. */}
-      <MedicationForm action={createMedication} submitLabel="Add medication" showSupply inModal defaults={newMedicationDefaults(user.timezone)} />
+      <MedicationForm action={createMedication} submitLabel="Add medication" showSupply inModal defaults={newMedicationDefaults(user.timezone, start)} />
     </UrlModal>
   );
 }

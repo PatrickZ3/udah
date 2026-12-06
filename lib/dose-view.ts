@@ -5,6 +5,7 @@ import { doseEvents, doseSnoozes } from "@/lib/db/schema";
 import { toLocalInput } from "@/lib/format";
 import { loadOccurrence } from "@/lib/occurrence";
 import { getSettings } from "@/lib/queries";
+import { firstVersion } from "@/lib/schedule/expand";
 import { canLogAt, doseStatus, type DoseStatus } from "@/lib/schedule/status";
 
 /** Everything the dose modal shows, as plain props (no DB types), so any UI can render it. */
@@ -20,6 +21,7 @@ export type DoseView = {
   canLog: boolean;
   canSnooze: boolean;
   soundEnabled: boolean;
+  startedOn: Date | null; // set when the dose is from before the medication's start: logging can move the start back
   form: { initialStatus: "taken" | "skipped"; initialReason: string | null; initialTakenAt: string; nowLocal: string; scheduledLocal: string };
 };
 
@@ -36,7 +38,7 @@ export async function loadDoseView(user: { id: string; timezone: string }, occur
     if (e instanceof NotFoundError) return null;
     throw e;
   }
-  const { schedule, scheduledFor } = occurrence;
+  const { schedule, scheduledFor, beforeStart } = occurrence;
   const [settings, event, snooze] = await Promise.all([
     getSettings(user.id),
     db.query.doseEvents.findFirst({
@@ -62,6 +64,7 @@ export async function loadDoseView(user: { id: string; timezone: string }, occur
     canLog: canLogAt(scheduledFor, now),
     canSnooze: !event && (status === "upcoming" || status === "unconfirmed"),
     soundEnabled: settings.soundEnabled,
+    startedOn: beforeStart ? firstVersion(schedule.medication.schedules)[0].effectiveFrom : null,
     form: {
       initialStatus: preset.status === "skipped" ? "skipped" : (event?.status ?? "taken"),
       initialReason: event?.skipReason ?? null,
