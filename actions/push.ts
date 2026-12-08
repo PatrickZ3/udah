@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { db } from "@/lib/db/client";
 import { pushSubscriptions } from "@/lib/db/schema";
+import { sendPush } from "@/lib/push";
 
 // The dispatcher POSTs to every saved endpoint, so only the browsers' own push services
 // are accepted; any other host would let a user point our server at a URL of their choice.
@@ -45,4 +46,13 @@ export async function removePushDevice(id: string): Promise<void> {
   if (!parsed.success) return;
   await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.id, parsed.data), eq(pushSubscriptions.userId, user.id)));
   revalidatePath("/settings");
+}
+
+/** Settings → "Send a test reminder": one generic push to each of the user's devices. */
+export async function sendTestReminder(): Promise<{ sent: number; failed: number }> {
+  const user = await requireUser();
+  const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, user.id));
+  const result = await sendPush(subs, { title: "Udah?", body: "Test: this is how a reminder looks", url: "/", tag: "test" });
+  revalidatePath("/settings"); // expired devices may have been removed
+  return result;
 }

@@ -13,6 +13,22 @@ vi.mock("@/lib/access", async (importOriginal) => ({
   requireUser: async () => session.user,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// Push services are faked: endpoints containing "gone" answer 410 like an expired subscription.
+const pushed = vi.hoisted(() => [] as string[]);
+vi.mock("web-push", () => {
+  class WebPushError extends Error {
+    constructor(public statusCode: number) {
+      super(`push ${statusCode}`);
+    }
+  }
+  return {
+    WebPushError,
+    sendNotification: async (sub: { endpoint: string }) => {
+      if (sub.endpoint.includes("gone")) throw new WebPushError(410);
+      pushed.push(sub.endpoint);
+    },
+  };
+});
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "test-agent" }) }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -25,7 +41,7 @@ vi.mock("next/navigation", () => ({
 
 const { takeNow, logDose, snoozeDose, clearDose } = await import("@/actions/doses");
 const { setSoundEnabled, saveReminderSettings, setTimezone } = await import("@/actions/settings");
-const { savePushSubscription, removePushDevice } = await import("@/actions/push");
+const { savePushSubscription, removePushDevice, sendTestReminder } = await import("@/actions/push");
 const { createMedication, updateMedication } = await import("@/actions/medications");
 
 const as = (id: string) => (session.user = { id, timezone: "America/Toronto" });
@@ -278,6 +294,22 @@ describe("push subscriptions", () => {
     expect(await savePushSubscription(sub("https://attacker.example/hook"))).toBe(false);
     expect(await savePushSubscription(sub("https://fcm.googleapis.com.attacker.example/x"))).toBe(false);
     expect(await db.$count(s.pushSubscriptions)).toBe(0);
+  });
+
+  it("a test reminder goes only to the user's own devices, and expired ones are removed", async () => {
+    Object.assign(process.env, { VAPID_PUBLIC_KEY: "pub", VAPID_PRIVATE_KEY: "priv", VAPID_SUBJECT: "mailto:test@udah.test" });
+    pushed.length = 0;
+    await bareUser("a");
+    await bareUser("b");
+    as("b");
+    await savePushSubscription(sub("https://fcm.googleapis.com/fcm/send/b"));
+    as("a");
+    await savePushSubscription(sub("https://fcm.googleapis.com/fcm/send/a"));
+    await savePushSubscription(sub("https://fcm.googleapis.com/fcm/send/a-gone"));
+    expect(await sendTestReminder()).toEqual({ sent: 1, failed: 1 });
+    expect(pushed).toEqual(["https://fcm.googleapis.com/fcm/send/a"]);
+    const left = await db.select({ endpoint: s.pushSubscriptions.endpoint }).from(s.pushSubscriptions);
+    expect(left.map((r) => r.endpoint).sort()).toEqual(["https://fcm.googleapis.com/fcm/send/a", "https://fcm.googleapis.com/fcm/send/b"]);
   });
 
   it("A cannot remove B's device", async () => {

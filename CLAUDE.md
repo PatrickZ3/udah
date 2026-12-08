@@ -39,7 +39,7 @@ Build one version at a time. Each one must work end to end before the next start
 - Design pass done: tokens from `docs/design/tokens.md` in `app/globals.css` (named Tailwind colours such as `bg-primary-soft`, `text-ink-muted`, `rounded-card`); built screens restyled to the mockups; Cek drawn from `docs/design/source/Cek.html`.
 - V1 feedback round done: Taken chime + check animation + Undo toast, sound switch on a minimal `/settings` (`user_settings.sound_enabled`, migration `0002`), dose and Add medication as URL-driven modals (`?dose=`, `?add=1`), `?next=` after sign-in. Decisions B (updated) and J.
 - V1 step 8b (day history) done, ahead of step 8: Today takes `?date=` with a week strip + calendar button, `/history?month=&day=` month calendar, pure `summariseDays`. Decision M.
-- V1 step 8 (PWA + push subscribe) done: plain `public/sw.js` (no Serwist, nothing cached), subscribe/remove Server Actions in `actions/push.ts`, `/reminders` (Turn on reminders, after the first medication), Today reminders card, Settings (timezone + mismatch banner, devices, follow-up, quiet hours, missed-after), `scripts/send-test-push.ts`. Decision N.
+- V1 step 8 (PWA + push subscribe) done: plain `public/sw.js` (no Serwist, nothing cached), subscribe/remove Server Actions in `actions/push.ts`, `/reminders` (Turn on reminders, after the first medication), Today reminders card, Settings (timezone + mismatch banner, devices + "Send a test reminder", follow-up, quiet hours, missed-after), `lib/push.ts` (`sendPush`, lazy `pushEnv()`), `scripts/send-test-push.ts`. Decision N.
 - Next step: V1 step 9, reminder dispatch.
 
 ## Stack

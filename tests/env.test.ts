@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveServerEnv } from "@/lib/env";
+import { resolvePushEnv, resolveServerEnv } from "@/lib/env";
 
 const SECRET = "x".repeat(32);
 const DB = "postgresql://u:p@ep-test.neon.tech/db";
@@ -46,5 +46,16 @@ describe("resolveServerEnv", () => {
 
   it("rejects a short secret", () => {
     expect(resolveServerEnv({ DATABASE_URL: DB, BETTER_AUTH_SECRET: "short", BETTER_AUTH_URL: "http://localhost:3000" }).ok).toBe(false);
+  });
+});
+
+describe("resolvePushEnv", () => {
+  it("names missing VAPID vars without printing values, and checks the subject", () => {
+    const r = resolvePushEnv({ VAPID_PUBLIC_KEY: "pub-value", VAPID_SUBJECT: "you@example.com" });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.message).toContain("VAPID_PRIVATE_KEY, VAPID_SUBJECT");
+    expect(r.message).not.toContain("pub-value");
+    expect(resolvePushEnv({ VAPID_PUBLIC_KEY: "a", VAPID_PRIVATE_KEY: "b", VAPID_SUBJECT: "mailto:you@example.com" }).ok).toBe(true);
   });
 });

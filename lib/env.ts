@@ -59,3 +59,26 @@ export function serverEnv(): ServerEnv {
   }
   return cached;
 }
+
+// Push config is checked only when the server sends a push, not at startup: the app
+// must work fully without reminders, so a missing key breaks sending, not sign-in.
+const pushEnvSchema = z.object({
+  VAPID_PUBLIC_KEY: z.string().min(1),
+  VAPID_PRIVATE_KEY: z.string().min(1),
+  VAPID_SUBJECT: z.string().regex(/^(mailto:|https:\/\/)/, "start with mailto: or https://"),
+});
+
+export type PushEnv = z.infer<typeof pushEnvSchema>;
+
+export function resolvePushEnv(env: RawEnv): { ok: true; value: PushEnv } | { ok: false; message: string } {
+  const result = pushEnvSchema.safeParse(env);
+  if (result.success) return { ok: true, value: result.data };
+  const missing = [...new Set(result.error.issues.map((i) => i.path.join(".")))].join(", ");
+  return { ok: false, message: `Invalid or missing push env vars: ${missing}. ${whereToFix(env)}` };
+}
+
+export function pushEnv(): PushEnv {
+  const result = resolvePushEnv(process.env);
+  if (!result.ok) throw new Error(result.message);
+  return result.value;
+}

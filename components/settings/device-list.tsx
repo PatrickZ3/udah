@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { removePushDevice } from "@/actions/push";
+import { removePushDevice, sendTestReminder } from "@/actions/push";
 import { currentSubscription } from "@/lib/push-client";
 
 export type DeviceRow = { id: string; label: string; added: string; endpoint: string };
@@ -14,6 +14,7 @@ const link = "flex min-h-11 items-center font-bold text-primary underline underl
 export function DeviceList({ devices }: { devices: DeviceRow[] }) {
   const [thisEndpoint, setThisEndpoint] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [testResult, setTestResult] = useState("");
 
   useEffect(() => {
     currentSubscription().then((sub) => setThisEndpoint(sub?.endpoint ?? null), () => {});
@@ -27,6 +28,22 @@ export function DeviceList({ devices }: { devices: DeviceRow[] }) {
         setThisEndpoint(null);
       }
       await removePushDevice(device.id);
+    });
+  }
+
+  function sendTest() {
+    setTestResult("");
+    startTransition(async () => {
+      try {
+        const { sent, failed } = await sendTestReminder();
+        setTestResult(
+          sent > 0
+            ? `Sent to ${sent === 1 ? "1 device" : `${sent} devices`}. It should appear in a few seconds.${failed ? ` ${failed} couldn't be reached.` : ""}`
+            : "Couldn't reach your devices. Remove them and turn reminders on again.",
+        );
+      } catch {
+        setTestResult("Couldn't send a test reminder right now. Try again later.");
+      }
     });
   }
 
@@ -57,6 +74,16 @@ export function DeviceList({ devices }: { devices: DeviceRow[] }) {
           <Link href="/reminders" className={link}>
             Turn on
           </Link>
+        </li>
+      )}
+      {devices.length > 0 && (
+        <li className="flex flex-col items-start gap-1 py-3">
+          <button type="button" onClick={sendTest} disabled={pending} className={link}>
+            Send a test reminder
+          </button>
+          <p aria-live="polite" className="text-sm text-ink-muted">
+            {testResult}
+          </p>
         </li>
       )}
     </ul>
