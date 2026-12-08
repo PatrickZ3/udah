@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AppNav, AppNavView } from "@/components/app-nav";
 import { Disclaimer } from "@/components/disclaimer";
 import { FeedbackProvider } from "@/components/feedback";
+import { TimezoneBanner } from "@/components/timezone-banner";
 import { getSession } from "@/lib/access";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -11,6 +12,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex flex-1 flex-col md:flex-row">
         {/* Screen padding from tokens.md: 24 top, 20 sides, 96 bottom to clear the phone nav. */}
         <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-[18px] px-5 pt-6 pb-24 md:px-10 md:pt-10 md:pb-10 lg:px-8 xl:px-12">
+          <Suspense fallback={null}>
+            <TimezoneCheck />
+          </Suspense>
           {children}
           {/* Desktop: centred at the bottom of the content area. */}
           <Disclaimer className="lg:text-center" />
@@ -27,4 +31,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 async function NavWithUser() {
   const session = await getSession();
   return <AppNav userName={session?.user.name} />;
+}
+
+async function TimezoneCheck() {
+  const session = await getSession();
+  return session ? <TimezoneBanner timezone={session.user.timezone} /> : null;
 }

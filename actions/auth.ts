@@ -1,10 +1,13 @@
 "use server";
 
 import { APIError } from "better-auth/api";
+import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { db } from "@/lib/db/client";
+import { pushSubscriptions } from "@/lib/db/schema";
 import { safePath } from "@/lib/url";
 import { timeZoneSchema } from "@/lib/validation/timezone";
 
@@ -62,7 +65,13 @@ export async function signIn(_prev: AuthFormState, formData: FormData): Promise<
   redirect(safePath(formData.get("next")) ?? "/");
 }
 
-export async function signOut(): Promise<void> {
-  await auth.api.signOut({ headers: await headers() });
+/** `endpoint`: this browser's push subscription, removed so its reminders stop with the session. */
+export async function signOut(endpoint?: string): Promise<void> {
+  const h = await headers();
+  const session = await auth.api.getSession({ headers: h });
+  if (session && typeof endpoint === "string") {
+    await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.userId, session.user.id), eq(pushSubscriptions.endpoint, endpoint)));
+  }
+  await auth.api.signOut({ headers: h });
   redirect("/sign-in");
 }

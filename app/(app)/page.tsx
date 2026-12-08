@@ -6,6 +6,7 @@ import { BeforeStartList } from "@/components/before-start-list";
 import { CekSays } from "@/components/cek-says";
 import { LiveStatus, MarkTakenButton } from "@/components/dose-controls";
 import { QueryModals } from "@/components/query-modals";
+import { RemindersCard } from "@/components/reminders-card";
 import { PillTile } from "@/components/pill-tile";
 import { ProgressCard } from "@/components/progress-card";
 import { WeekStrip, type StripDay } from "@/components/week-strip";
@@ -155,6 +156,7 @@ async function Today({ searchParams }: { searchParams: Search }) {
               </CekSays>
             )}
             <DayProgress items={todays} summary={days.get(dateKey)} isToday={isToday} />
+            {isToday && <RemindersCard />}
             {isToday && <NextDoseCard items={todays} tz={tz} />}
             {lowSupply.map(({ med, supply }) => (
               <section key={med.id} className="flex items-center gap-3 rounded-card border border-warning-border bg-warning-bg p-4 text-warning-ink">

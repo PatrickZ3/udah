@@ -1,12 +1,26 @@
 import { Suspense } from "react";
+import { DeviceList } from "@/components/settings/device-list";
+import { ReminderSettingsForm } from "@/components/settings/reminder-settings-form";
+import { TimezoneSetting } from "@/components/settings/timezone-setting";
 import { SoundToggle } from "@/components/sound-toggle";
 import { requireUser } from "@/lib/access";
-import { getSettings } from "@/lib/queries";
+import { deviceLabel } from "@/lib/device-label";
+import { formatDay } from "@/lib/format";
+import { getSettings, listPushDevices } from "@/lib/queries";
 
 export const metadata = { title: "Settings · Udah?" };
 
-// shortcut: only the sound switch for now; reminders, devices, quiet hours and
-// missed-after arrive with step 8.
+const card = "rounded-card border border-border bg-surface";
+const sectionLabel = "text-sm font-bold tracking-wide text-ink-muted uppercase";
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w.match(/\p{L}/u)?.[0]?.toUpperCase() ?? "") // "Sam (demo)" → "SD", not "S("
+    .join("");
+
+// shortcut: "My data" (download / delete my account) arrives with step 10.
 export default function SettingsPage() {
   return (
     <>
@@ -20,6 +34,35 @@ export default function SettingsPage() {
 
 async function SettingsContent() {
   const user = await requireUser();
-  const settings = await getSettings(user.id);
-  return <SoundToggle enabled={settings.soundEnabled} />;
+  const [settings, devices] = await Promise.all([getSettings(user.id), listPushDevices(user.id)]);
+
+  return (
+    <div className="flex flex-col gap-[18px] md:max-w-2xl">
+      <section aria-label="Profile" className={`${card} flex items-center gap-4 p-5`}>
+        <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-tint text-lg font-bold text-primary">
+          {initials(user.name)}
+        </span>
+        <div className="flex flex-1 flex-col gap-1">
+          <p className="text-lg font-bold">{user.name}</p>
+          <TimezoneSetting timezone={user.timezone} />
+        </div>
+      </section>
+
+      <h2 className={sectionLabel}>Reminders</h2>
+      <div className={`${card} px-5`}>
+        <DeviceList
+          devices={devices.map((d) => ({ id: d.id, endpoint: d.endpoint, label: deviceLabel(d.userAgent), added: formatDay(d.createdAt, user.timezone) }))}
+        />
+      </div>
+      <ReminderSettingsForm
+        followupAfterMin={settings.followupAfterMin}
+        missedAfterMin={settings.missedAfterMin}
+        quietHoursStart={settings.quietHoursStart}
+        quietHoursEnd={settings.quietHoursEnd}
+      />
+
+      <h2 className={sectionLabel}>Sound</h2>
+      <SoundToggle enabled={settings.soundEnabled} />
+    </div>
+  );
 }
