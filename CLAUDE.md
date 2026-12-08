@@ -39,7 +39,8 @@ Build one version at a time. Each one must work end to end before the next start
 - Design pass done: tokens from `docs/design/tokens.md` in `app/globals.css` (named Tailwind colours such as `bg-primary-soft`, `text-ink-muted`, `rounded-card`); built screens restyled to the mockups; Cek drawn from `docs/design/source/Cek.html`.
 - V1 feedback round done: Taken chime + check animation + Undo toast, sound switch on a minimal `/settings` (`user_settings.sound_enabled`, migration `0002`), dose and Add medication as URL-driven modals (`?dose=`, `?add=1`), `?next=` after sign-in. Decisions B (updated) and J.
 - V1 step 8b (day history) done, ahead of step 8: Today takes `?date=` with a week strip + calendar button, `/history?month=&day=` month calendar, pure `summariseDays`. Decision M.
-- Next step: V1 step 8, PWA + push subscribe.
+- V1 step 8 (PWA + push subscribe) done: plain `public/sw.js` (no Serwist, nothing cached), subscribe/remove Server Actions in `actions/push.ts`, `/reminders` (Turn on reminders, after the first medication), Today reminders card, Settings (timezone + mismatch banner, devices, follow-up, quiet hours, missed-after), `scripts/send-test-push.ts`. Decision N.
+- Next step: V1 step 9, reminder dispatch.
 
 ## Stack
 
@@ -52,7 +53,7 @@ Build one version at a time. Each one must work end to end before the next start
 | Validation | Zod (shared client/server), react-hook-form |
 | Dates | `date-fns` + `@date-fns/tz` |
 | Charts | Recharts |
-| PWA / push | `@serwist/next` service worker, `web-push` (VAPID) |
+| PWA / push | hand-written `public/sw.js` (push + click only, no caching; decision N), `web-push` (VAPID) |
 | Scheduler | Upstash QStash: one schedule every 5 min → `/api/cron/reminders` |
 | PDF | `@react-pdf/renderer` |
 | Drug data | Health Canada Drug Product Database API (free, no key), server-side only, cached in `drug_info_cache` |
@@ -94,11 +95,12 @@ app/(app)/medications/scan     Scan the DIN (stretch)
 components/query-modals.tsx    every URL-driven modal; stacking order dose > edit > refill > med > add
 app/(app)/settings             reminders, devices, follow-up timing, quiet hours, missed-after, export / delete my data
 app/api/auth/[...all]          Better Auth
-app/api/push/subscribe         save push subscription
 app/api/cron/reminders         QStash target (verify signature)
 app/api/doses/quick-log        notification Taken / Snooze (a tap opens /?dose=<occurrenceId>, the dose modal)
 app/api/report/pdf             PDF download
-app/sw.ts, app/manifest.ts     PWA
+public/sw.js, app/manifest.ts  PWA (service worker: push + notification click only)
+app/(app)/reminders            Turn on reminders
+actions/push.ts                save / remove push subscriptions
 actions/                       Server Actions (mutations; return results, no redirects for doses)
 hooks/                         client behaviour (use-take-dose, use-url-modal), kept apart from markup
 components/                    UI components

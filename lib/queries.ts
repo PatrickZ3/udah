@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { NotFoundError } from "@/lib/access";
 import { db } from "@/lib/db/client";
-import { doseEvents, doseSnoozes, medications, schedules, userSettings } from "@/lib/db/schema";
+import { doseEvents, doseSnoozes, medications, pushSubscriptions, schedules, userSettings } from "@/lib/db/schema";
 import { unitsLeft } from "@/lib/supply";
 
 // Uncached reads for Server Components (core rule 12: never cache per-user health data).
@@ -15,7 +15,16 @@ export type MedicationWithSchedules = Medication & { schedules: Schedule[] };
 export async function getSettings(userId: string) {
   const row = await db.query.userSettings.findFirst({ where: eq(userSettings.userId, userId) });
   // Defaults match the column defaults, in case the row is ever missing.
-  return row ?? { missedAfterMin: 120, followupAfterMin: 30, refillAlertDays: 7, soundEnabled: true };
+  return row ?? { missedAfterMin: 120, followupAfterMin: 30, refillAlertDays: 7, quietHoursStart: null, quietHoursEnd: null, soundEnabled: true };
+}
+
+/** Devices with reminders on, oldest first. */
+export async function listPushDevices(userId: string) {
+  return db
+    .select({ id: pushSubscriptions.id, endpoint: pushSubscriptions.endpoint, userAgent: pushSubscriptions.userAgent, createdAt: pushSubscriptions.createdAt })
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.userId, userId))
+    .orderBy(asc(pushSubscriptions.createdAt));
 }
 
 /** Medications with every schedule version (old versions still own past doses). */

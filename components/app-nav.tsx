@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "@/actions/auth";
 import { Cek } from "@/components/Cek";
 import { SidebarLogo } from "@/components/sidebar-logo";
+import { stopThisBrowser } from "@/lib/push-client";
 import { cn } from "@/lib/utils";
 
 // Three layouts from one list:
@@ -94,7 +95,7 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
             </p>
           )}
         </div>
-        <form action={signOut} className="flex flex-1 md:mt-auto md:flex-none lg:mt-0 lg:w-full">
+        <form action={async () => signOut(await stopThisBrowser())} className="flex flex-1 md:mt-auto md:flex-none lg:mt-0 lg:w-full">
           <button type="submit" className={cn(item, "w-full")}>
             <LogOut className="size-6" aria-hidden="true" />
             <span className="md:sr-only lg:not-sr-only">Sign out</span>

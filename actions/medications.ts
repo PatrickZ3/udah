@@ -68,6 +68,7 @@ export async function createMedication(_prev: FormState, formData: FormData): Pr
   // Start from the start date's midnight so earlier doses today can still be logged;
   // a future start date simply produces nothing until then.
   const effectiveFrom = dateKeyStart(schedule.startDate, user.timezone);
+  const isFirst = !(await db.query.medications.findFirst({ columns: { id: true }, where: eq(medications.userId, user.id) }));
 
   await db.batch([
     db.insert(medications).values({
@@ -81,6 +82,8 @@ export async function createMedication(_prev: FormState, formData: FormData): Pr
   ]);
 
   revalidatePath("/", "layout");
+  // Decision #15: reminders are offered right after the first medication, when they mean something.
+  if (isFirst) redirect("/reminders?first=1");
   redirect(`/medications?med=${id}`); // opens its modal
 }
 

@@ -13,6 +13,7 @@ vi.mock("@/lib/access", async (importOriginal) => ({
   requireUser: async () => session.user,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "test-agent" }) }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT ${url}`);
@@ -23,7 +24,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { takeNow, logDose, snoozeDose, clearDose } = await import("@/actions/doses");
-const { setSoundEnabled } = await import("@/actions/settings");
+const { setSoundEnabled, saveReminderSettings, setTimezone } = await import("@/actions/settings");
+const { savePushSubscription, removePushDevice } = await import("@/actions/push");
 const { createMedication, updateMedication } = await import("@/actions/medications");
 
 const as = (id: string) => (session.user = { id, timezone: "America/Toronto" });
@@ -230,5 +232,100 @@ describe("medication actions", () => {
     expect(med?.schedules.map((r) => [r.timeOfDay, r.quantity])).toEqual(
       expect.arrayContaining([["08:00:00", 0.5], ["20:00:00", 0.5]]),
     );
+  });
+});
+
+async function bareUser(id: string) {
+  await db.batch([
+    db.insert(s.user).values({ id, name: id, email: `${id}@udah.test`, timezone: "America/Toronto" }),
+    db.insert(s.userSettings).values({ userId: id }),
+  ]);
+}
+
+describe("first medication", () => {
+  it("goes to Turn on reminders", async () => {
+    await bareUser("a");
+    as("a");
+    const fd = form({ name: "First", unit: "tablet", kind: "daily", times: ["08:00"], quantity: "1", startDate: "2026-01-01", endDate: "" });
+    await expect(createMedication({}, fd)).rejects.toThrow("REDIRECT /reminders?first=1");
+  });
+});
+
+describe("push subscriptions", () => {
+  const sub = (endpoint: string) => ({ endpoint, keys: { p256dh: "key", auth: "auth" } });
+
+  it("saving the same endpoint twice keeps one row, with the user agent from the request", async () => {
+    await bareUser("a");
+    as("a");
+    expect(await savePushSubscription(sub("https://fcm.googleapis.com/fcm/send/1"))).toBe(true);
+    expect(await savePushSubscription(sub("https://fcm.googleapis.com/fcm/send/1"))).toBe(true);
+    const rows = await db.select().from(s.pushSubscriptions);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId: "a", userAgent: "test-agent" });
+  });
+
+  it("accepts Apple's push hosts", async () => {
+    await bareUser("a");
+    as("a");
+    expect(await savePushSubscription(sub("https://web.push.apple.com/abc"))).toBe(true);
+  });
+
+  it("rejects non-https endpoints, other hosts and missing keys", async () => {
+    await bareUser("a");
+    as("a");
+    expect(await savePushSubscription(sub("http://push.example/1"))).toBe(false);
+    expect(await savePushSubscription({ endpoint: "https://fcm.googleapis.com/fcm/send/1" })).toBe(false);
+    expect(await savePushSubscription(sub("https://attacker.example/hook"))).toBe(false);
+    expect(await savePushSubscription(sub("https://fcm.googleapis.com.attacker.example/x"))).toBe(false);
+    expect(await db.$count(s.pushSubscriptions)).toBe(0);
+  });
+
+  it("A cannot remove B's device", async () => {
+    await bareUser("a");
+    await bareUser("b");
+    as("b");
+    await savePushSubscription(sub("https://fcm.googleapis.com/fcm/send/b"));
+    const [row] = await db.select().from(s.pushSubscriptions);
+    as("a");
+    await removePushDevice(row.id);
+    expect(await db.$count(s.pushSubscriptions)).toBe(1);
+    as("b");
+    await removePushDevice(row.id);
+    expect(await db.$count(s.pushSubscriptions)).toBe(0);
+  });
+});
+
+describe("settings", () => {
+  const settingsForm = (fields: Record<string, string>) =>
+    form({ followupAfterMin: "30", missedAfterMin: "120", quietHours: "off", ...fields });
+
+  it("saves follow-up, missed-after and quiet hours that wrap midnight", async () => {
+    await bareUser("a");
+    as("a");
+    const r = await saveReminderSettings({}, settingsForm({ followupAfterMin: "15", missedAfterMin: "240", quietHours: "on", quietHoursStart: "22:00", quietHoursEnd: "07:00" }));
+    expect(r).toEqual({ saved: true });
+    const row = await db.query.userSettings.findFirst({ where: eq(s.userSettings.userId, "a") });
+    expect(row).toMatchObject({ followupAfterMin: 15, missedAfterMin: 240, quietHoursStart: "22:00:00", quietHoursEnd: "07:00:00" });
+  });
+
+  it.each([
+    [{ followupAfterMin: "7" }],
+    [{ missedAfterMin: "0" }],
+    [{ quietHours: "on", quietHoursStart: "22:00" }],
+    [{ quietHours: "on", quietHoursStart: "22:00", quietHoursEnd: "22:00" }],
+  ])("rejects %o", async (fields) => {
+    await bareUser("a");
+    as("a");
+    expect((await saveReminderSettings({}, settingsForm(fields))).error).toBeTruthy();
+  });
+
+  it("timezone must be a real IANA zone and only changes the signed-in user", async () => {
+    await bareUser("a");
+    await bareUser("b");
+    as("a");
+    expect(await setTimezone("Mars/Base")).toBe(false);
+    expect(await setTimezone("Asia/Jakarta")).toBe(true);
+    const users = await db.select({ id: s.user.id, tz: s.user.timezone }).from(s.user);
+    expect(Object.fromEntries(users.map((u) => [u.id, u.tz]))).toEqual({ a: "Asia/Jakarta", b: "America/Toronto" });
   });
 });
