@@ -12,6 +12,7 @@ import { formatLongDay, formatTime, medLabel, recordedText } from "@/lib/format"
 import { getDoseEvents, getSettings, listMedications } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { addDays, addMonths, buildDoseItems, isUntracked, pickMonthKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
+import { Loading } from "@/components/loading";
 
 export const metadata = { title: "History · Udah?" };
 
@@ -28,7 +29,7 @@ export default function HistoryPage({ searchParams }: PageProps<"/history">) {
           <Clock aria-hidden="true" /> Today
         </Link>
       </header>
-      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <Month searchParams={searchParams} />
       </Suspense>
     </>

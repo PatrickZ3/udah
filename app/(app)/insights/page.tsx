@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { CekSays } from "@/components/cek-says";
+import { RangeSlide } from "@/components/range-slide";
+import { SegmentedTabs } from "@/components/segmented-tabs";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/access";
 import {
@@ -23,6 +25,7 @@ import { getDoseEvents, getSettings, listMedications } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { addDays, buildDoseItems } from "@/lib/schedule/items";
 import { cn } from "@/lib/utils";
+import { Loading } from "@/components/loading";
 
 export const metadata = { title: "Insights · Udah?" };
 
@@ -47,7 +50,7 @@ export default function InsightsPage({ searchParams }: PageProps<"/insights">) {
   return (
     <>
       <h1>Insights</h1>
-      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <Insights searchParams={searchParams} />
       </Suspense>
     </>
@@ -119,10 +122,11 @@ async function Insights({ searchParams }: { searchParams: Search }) {
   return (
     <>
       <RangeTabs current={range} />
-      {/* key: a new range mounts fresh, so it fades in and its bars grow again. */}
-      <div
+      <RangeSlide
         key={range}
-        className="flex flex-col gap-[18px] motion-safe:animate-fade-up"
+        group="insights"
+        index={RANGES.indexOf(range)}
+        className="flex flex-col gap-[18px]"
       >
         {total.total === 0 ? (
           <CekSays mood="hello">
@@ -168,7 +172,7 @@ async function Insights({ searchParams }: { searchParams: Search }) {
             }))}
           />
         )}
-      </div>
+      </RangeSlide>
     </>
   );
 }
@@ -176,24 +180,15 @@ async function Insights({ searchParams }: { searchParams: Search }) {
 /** 14 / 30 / 90 days / all time as links, so the range lives in the URL. */
 function RangeTabs({ current }: { current: Range }) {
   return (
-    <nav
-      aria-label="Time range"
-      className="flex gap-1 rounded-card bg-surface-muted p-1"
-    >
-      {RANGES.map((r) => (
-        <Link
-          key={r}
-          href={`/insights?range=${r}`}
-          aria-current={r === current ? "true" : undefined}
-          className={cn(
-            "flex min-h-12 flex-1 items-center justify-center rounded-control text-lg text-ink-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-ring",
-            r === current && "bg-surface font-bold text-ink shadow-sm",
-          )}
-        >
-          {r === "all" ? "All time" : `${r} days`}
-        </Link>
-      ))}
-    </nav>
+    <SegmentedTabs
+      label="Time range"
+      current={String(current)}
+      tabs={RANGES.map((r) => ({
+        key: String(r),
+        label: r === "all" ? "All time" : `${r} days`,
+        href: `/insights?range=${r}`,
+      }))}
+    />
   );
 }
 
@@ -233,7 +228,7 @@ function Overview({
         <p className="text-ink-muted">{takenLine(total)}</p>
       </div>
       <ol aria-label={`Each ${unit}`} className="flex h-40 items-end gap-1">
-        {bars.map((b, n) => {
+        {bars.map((b) => {
           const allTaken = b.total > 0 && b.taken === b.total;
           // A bar with nothing taken still shows a stub, so a missed day doesn't look like an empty one.
           const height = b.total === 0 ? 0 : Math.max(b.taken / b.total, 0.08);
@@ -248,17 +243,15 @@ function Overview({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "w-full origin-bottom rounded-t-[6px] motion-safe:animate-grow-up",
+                  "w-full rounded-t-[6px]",
                   b.total === 0
                     ? "h-1 bg-surface-muted"
                     : allTaken
                       ? "bg-primary"
                       : "bg-missed",
                 )}
-                // Left to right, all started within 0.3 s however many bars there are.
                 style={{
                   height: b.total === 0 ? undefined : `${height * 100}%`,
-                  animationDelay: `${Math.round((n / bars.length) * 300)}ms`,
                 }}
               />
             </li>
@@ -293,7 +286,7 @@ function MedRow({ name, tally: t }: { name: string; tally: Tally }) {
       <span className="truncate">{name}</span>
       <span aria-hidden="true" className="h-3 rounded-full bg-surface-muted">
         <span
-          className="block h-full origin-left rounded-full bg-primary motion-safe:animate-grow-right"
+          className="block h-full rounded-full bg-primary"
           style={{ width: `${pct}%` }}
         />
       </span>

@@ -1,7 +1,9 @@
 import { Download } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { RangeSlide } from "@/components/range-slide";
 import { PrintButton, ReportIncludeOptions } from "@/components/report-controls";
+import { SegmentedTabs } from "@/components/segmented-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,9 +25,11 @@ import {
 import { localDateKey } from "@/lib/schedule/expand";
 import { addDays } from "@/lib/schedule/items";
 import { cn } from "@/lib/utils";
+import { Loading } from "@/components/loading";
 
 export const metadata = { title: "Doctor report · Udah?" };
 
+const TAB_ORDER: ReportPeriod["preset"][] = [...REPORT_PRESETS, "custom"];
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const card = "flex flex-col gap-4 rounded-card border border-border bg-surface p-5";
 
@@ -36,7 +40,7 @@ export default function ReportPage({ searchParams }: PageProps<"/report">) {
         <h1>Doctor report</h1>
         <p className="text-lg text-ink-muted">A one-page summary to print or show at your appointment</p>
       </div>
-      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <Report searchParams={searchParams} />
       </Suspense>
     </>
@@ -50,12 +54,14 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
   const params = { range: one(sp.range), from: one(sp.from), to: one(sp.to), effects: one(sp.effects), notes: one(sp.notes) };
   const picked = pickReportPeriod(params, todayKey);
   const options = pickReportOptions(params);
-  const isCustom = "error" in picked || picked.period.preset === "custom";
+  const preset = "error" in picked ? "custom" : picked.period.preset;
 
   return (
     <>
-      <PeriodTabs current={"error" in picked ? "custom" : picked.period.preset} todayKey={todayKey} options={options} />
-      {isCustom && (
+      <PeriodTabs current={preset} todayKey={todayKey} options={options} />
+      {/* Keyed on the tab only: the Include toggles and a new custom period don't slide. */}
+      <RangeSlide key={preset} group="report" index={TAB_ORDER.indexOf(preset)} className="flex flex-col gap-[18px]">
+      {preset === "custom" && (
         <CustomPeriodForm
           from={params.from ?? addDays(todayKey, -29)}
           to={params.to ?? todayKey}
@@ -65,6 +71,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/report">["se
         />
       )}
       {"period" in picked && <ReportBody user={user} period={picked.period} options={options} />}
+      </RangeSlide>
     </>
   );
 }
@@ -102,27 +109,13 @@ async function ReportBody({ user, period, options }: { user: { id: string; name:
 
 /** 30 / 90 days / Custom as links, so the period lives in the URL. Custom starts from the last 30 days. */
 function PeriodTabs({ current, todayKey, options }: { current: ReportPeriod["preset"]; todayKey: string; options: ReportOptions }) {
-  const tabs = [
-    ...REPORT_PRESETS.map((p) => ({ key: p, label: `${p} days`, period: { preset: p, fromKey: "", toKey: "" } as ReportPeriod })),
-    { key: "custom" as const, label: "Custom", period: { preset: "custom", fromKey: addDays(todayKey, -29), toKey: todayKey } as ReportPeriod },
-  ];
-  return (
-    <nav aria-label="Report period" className="flex gap-1 rounded-card bg-surface-muted p-1 print:hidden">
-      {tabs.map((t) => (
-        <Link
-          key={t.key}
-          href={`/report?${reportQuery(t.period, options)}`}
-          aria-current={t.key === current ? "true" : undefined}
-          className={cn(
-            "flex min-h-12 flex-1 items-center justify-center rounded-control text-lg text-ink-muted hover:text-ink focus-visible:outline-3 focus-visible:outline-ring",
-            t.key === current && "bg-surface font-bold text-ink shadow-sm",
-          )}
-        >
-          {t.label}
-        </Link>
-      ))}
-    </nav>
-  );
+  const custom: ReportPeriod = { preset: "custom", fromKey: addDays(todayKey, -29), toKey: todayKey };
+  const tabs = [...REPORT_PRESETS.map((p) => ({ preset: p, label: `${p} days` })), { preset: "custom" as const, label: "Custom" }].map((t) => ({
+    key: String(t.preset),
+    label: t.label,
+    href: `/report?${reportQuery(t.preset === "custom" ? custom : { preset: t.preset, fromKey: "", toKey: "" }, options)}`,
+  }));
+  return <SegmentedTabs label="Report period" current={String(current)} tabs={tabs} className="print:hidden" />;
 }
 
 /** A GET form: submitting puts ?from=&to= in the URL, like the tabs. */

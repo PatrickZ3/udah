@@ -10,6 +10,7 @@ import { describeSchedules, formatQuantity, formatTimeOfDay, medLabel } from "@/
 import { activeSchedules, getSettings, getUnitsLeft, listMedications, type MedicationWithSchedules } from "@/lib/queries";
 import { localDateKey } from "@/lib/schedule/expand";
 import { supplyStatus, type SupplyStatus } from "@/lib/supply";
+import { Loading } from "@/components/loading";
 
 export const metadata = { title: "My medications · Udah?" };
 
@@ -22,7 +23,7 @@ export default function MedicationsPage({ searchParams }: PageProps<"/medication
           <Plus aria-hidden="true" /> Add
         </Link>
       </header>
-      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <MedicationList />
       </Suspense>
       <Suspense fallback={null}>

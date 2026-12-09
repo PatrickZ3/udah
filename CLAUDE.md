@@ -33,7 +33,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 **Code**
 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
-- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [x] doctor report PDF (PR #21) · [ ] slide animation when switching Insights ranges (the new range slides in, instead of today's fade + growing bars; keep it `motion-safe:` only)
+- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [x] doctor report PDF (PR #21) · [x] slide animation when switching Insights ranges (PR #22)
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
@@ -68,9 +68,10 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1 full code review done (PR #13): fixed time zone changes breaking past history (decision R, migrations `0004`–`0006`), sign-in/sign-up rate limits (decision S, `rate_events`, migrations `0007`–`0008`), demo seed failure cleanup, dead code removed.
 - V1.5 side-effect log done: `dose_events.side_effect` / `side_effect_severity` / `note` (migration `0009_side_effects`, no separate table), chips + severity + note in the Log a dose modal, shown in the medication's Recent log, synthetic side effects in the seed. Decision T.
 - Several side effects per dose done: `side_effects` table (migrations `0010` + `0011` backfill, `0012` final copy + `0013` drops the old columns), multi-select chips with a severity per symptom, `getDoseEvents` returns `sideEffects`. Decision U.
-- V1.5 Insights done: `/insights?range=14|30|90|all`, pure `lib/adherence.ts` (missed doses count against "recorded doses taken"), div bars sized to the span (day / week / month) that grow in on a range switch, by medication + time-of-day sentence, skip reasons, side-effect counts. No Recharts. Decision V.
+- V1.5 Insights done: `/insights?range=14|30|90|all`, pure `lib/adherence.ts` (missed doses count against "recorded doses taken"), div bars sized to the span (day / week / month) that slide in on a range switch, by medication + time-of-day sentence, skip reasons, side-effect counts. No Recharts. Decision V.
 - V1.5 doctor report done: `/report?range=30|90` or `?from=&to=`, preview card + Include toggles (`?effects=0`, `?notes=0`), `GET /api/report/pdf` (`@react-pdf/renderer`, download only, `no-store`), Print via `print:hidden`, pure `lib/report.ts` + `lib/report-load.ts`, "Doctor report" in the nav, flow e2e downloads the PDF. Decision W.
-- Next step: V1.5, the Insights slide animation.
+- Slide animations done: the Insights range slides in from the tab's side (`components/range-slide.tsx`, replacing the fade + growing bars), the range / report-period pill and Today's week-strip day slide, the report slides on a tab change, and a main-nav click slides the new page in once its content has loaded (`lib/nav-slide.ts` + `app/(app)/template.tsx`, which now holds the disclaimer; page fallbacks use `components/loading.tsx`). All `motion-safe:` only; `e2e/slide.spec.ts` checks them with motion allowed. Decision V updated.
+- Next step: V2, drug details from Health Canada DPD (+ auto-fill Add medication).
 
 ## Stack
 
@@ -101,7 +102,7 @@ npm run dev            # local dev
 npm run build          # production build
 npm run lint
 npm run test           # vitest
-npm run test:e2e       # playwright: layout, a11y (axe), the V1 flow and the demo (needs `next start -p 3123` + seeded dev DB)
+npm run test:e2e       # playwright: layout, a11y (axe), the V1 flow, the demo and slide animations (needs `next start -p 3123` + seeded dev DB)
 npm run brand:build    # regenerate public/brand/ icons (SVG + PNG) from components/Cek.tsx
 npx drizzle-kit generate   # create a migration from lib/db/schema.ts
 npx drizzle-kit migrate    # apply migrations to DATABASE_URL
