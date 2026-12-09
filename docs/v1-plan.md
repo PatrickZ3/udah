@@ -15,7 +15,7 @@ Each step is one session and should work end to end before the next starts. Deci
 | 8b | **Day history** | Today takes `?date=YYYY-MM-DD` (‹ › day arrows, past doses still loggable, today-only cards hidden); `/history?month=YYYY-MM` month grid, each day "x of y recorded" + icon, links to that day; pure `summariseDays` in `lib/schedule/items.ts` + test. Not in the original proposal; added 2026-12-05. **Done** (decision M) | — | — |
 | 9 | **Reminder dispatch** | `lib/reminders/dispatch.ts` (pure planning step + thin I/O), cron route with QStash signature check, quick-log with HMAC token (#8, #13, D), "Took all N" actions, delete 404/410 subscriptions, no-double-send tests; local dev script calls `dispatch()` directly (C). **Done** (decision O) | `@upstash/qstash` | generate `REMINDER_TOKEN_SECRET` |
 | 10 | **Delete my account** | Cascade delete with typed confirmation (#17); delete logic in `lib/` so the demo cleanup can reuse it. **Done** (`lib/account.ts`) | — | — |
-| 11 | **Accessibility + e2e** | Touch targets, contrast, labels, keyboard pass; Playwright: sign in → add medication → log dose → see it on medication detail (E) | `@playwright/test` | `npx playwright install` |
+| 11 | **Accessibility + e2e** | Touch targets, contrast, labels, keyboard pass; Playwright: sign in → add medication → log dose → see it on medication detail (E). **Done** (`e2e/flow.spec.ts`, `e2e/a11y.spec.ts`) | `@playwright/test`, `@axe-core/playwright` | `npx playwright install` |
 | 12 | **Deploy** | Vercel project, env vars, migrate Neon `main`, QStash schedule every 5 min → prod URL | — | Vercel + QStash dashboards |
 | 13 | **Demo flow** | `anonymous` plugin, `demo_signups` + rate limits, seeding per visitor, Vercel daily cron for cleanup (#10–12) | — | migrate |
 

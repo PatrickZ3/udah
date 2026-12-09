@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test";
+
+// The V1 flow (decision E): sign in → add a medication → log a dose → see it on the medication's
+// details. A fresh account per run keeps the seeded demo data untouched, and deleting it afterwards
+// (in afterEach, so it runs even when the test fails) leaves nothing behind in the dev DB.
+const med = "Testamol";
+
+test.afterEach(async ({ page }) => {
+  await page.goto("/settings");
+  if (!page.url().includes("/settings")) return; // sign-up never finished
+  await page.getByLabel(/Type delete to confirm/).fill("delete");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.waitForURL(/\/sign-in\?deleted=1/);
+});
+
+test("sign up → add medication → mark taken → see it in the recent log", async ({ page }) => {
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("E2E Patient");
+  await page.getByLabel("Email").fill(`e2e-${Date.now()}@udah.test`);
+  await page.getByLabel("Password").fill("e2e-password-123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL("/");
+
+  // Daily at 12:00 AM from today: always already due, so it can be logged whenever the test runs.
+  await page.goto("/medications?add=1");
+  const add = page.getByRole("dialog");
+  await add.getByLabel("Medication name").fill(med);
+  await add.getByLabel("Dose time 1").fill("00:00");
+  await add.getByRole("button", { name: "Add medication" }).click();
+  await page.waitForURL(/\/reminders\?first=1/); // first medication → Turn on reminders
+
+  await page.goto("/");
+  await page.getByRole("button", { name: new RegExp(`^Mark taken: ${med}`) }).click();
+  await expect(page.getByText("Marked taken")).toBeVisible();
+
+  await page.goto("/medications");
+  await page.getByRole("link", { name: new RegExp(`View history and details.*${med}`) }).click();
+  const recent = page.getByRole("dialog").getByRole("region", { name: "Recent log" });
+  await expect(recent.getByRole("link", { name: /Today, 12:00 AM/ })).toContainText("Taken");
+});

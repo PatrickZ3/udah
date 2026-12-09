@@ -11,7 +11,7 @@ import type { DoseStatus } from "@/lib/schedule/status";
 export function MarkTakenButton({ occurrenceId, label, soundEnabled }: { occurrenceId: string; label: string; soundEnabled: boolean }) {
   const { take, pending } = useTakeDose(soundEnabled);
   return (
-    <Button type="button" className="w-full" disabled={pending} onClick={() => take(occurrenceId)} aria-label={`Mark ${label} taken`}>
+    <Button type="button" className="w-full" disabled={pending} onClick={() => take(occurrenceId)} aria-label={`Mark taken: ${label}`}>
       {pending ? "Saving…" : "Mark taken"}
     </Button>
   );
