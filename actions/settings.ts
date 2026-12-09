@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -9,7 +9,8 @@ import { requireUser } from "@/lib/access";
 import { deleteUserAccount } from "@/lib/account";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db/client";
-import { user as userTable, userSettings } from "@/lib/db/schema";
+import { schedules, user as userTable, userSettings } from "@/lib/db/schema";
+import { dateKeyStart, localDayStart } from "@/lib/schedule/expand";
 import { DELETE_CONFIRMATION, reminderSettingsSchema } from "@/lib/validation/settings";
 import { timeZoneSchema } from "@/lib/validation/timezone";
 
@@ -32,14 +33,41 @@ export async function saveReminderSettings(_prev: SettingsFormState, formData: F
 }
 
 /**
- * Schedules are wall-clock times in this zone (decision #3), so changing it moves
- * future reminders to the same local times in the new zone. Past records keep their instants.
+ * Schedules are wall-clock times in a zone, stored per version (decision R). A zone change
+ * closes the current versions at the next midnight in the new zone and opens copies in the
+ * new zone: today finishes on the old times, tomorrow starts on the new ones, so no day gets
+ * a dose twice or loses one, and past doses keep the instants they were logged against.
  */
 export async function setTimezone(timezone: string): Promise<boolean> {
   const user = await requireUser();
   const parsed = timeZoneSchema.safeParse(timezone);
   if (!parsed.success) return false;
-  await db.update(userTable).set({ timezone: parsed.data }).where(eq(userTable.id, user.id));
+  const tz = parsed.data;
+  if (tz === user.timezone) return true; // nothing moves, so no new versions
+  const switchAt = localDayStart(new Date(), tz, 1);
+
+  const current = await db
+    .select()
+    .from(schedules)
+    .where(and(eq(schedules.userId, user.id), isNull(schedules.effectiveTo)));
+  // Versions that start after the switch have no doses yet: move them, start date included.
+  const later = current.filter((r) => r.effectiveFrom >= switchAt);
+  const running = current.filter((r) => r.effectiveFrom < switchAt);
+  const mine = (ids: string[]) => and(eq(schedules.userId, user.id), inArray(schedules.id, ids));
+
+  await db.batch([
+    db.update(userTable).set({ timezone: tz }).where(eq(userTable.id, user.id)),
+    ...later.map((r) =>
+      db
+        .update(schedules)
+        .set({ timezone: tz, effectiveFrom: new Date(Math.max(switchAt.getTime(), dateKeyStart(r.startDate, tz).getTime())) })
+        .where(mine([r.id])),
+    ),
+    db.update(schedules).set({ effectiveTo: switchAt }).where(mine(running.map((r) => r.id))),
+    ...(running.length
+      ? [db.insert(schedules).values(running.map((r) => ({ ...r, id: undefined, createdAt: undefined, timezone: tz, effectiveFrom: switchAt, effectiveTo: null })))]
+      : []),
+  ]);
   revalidatePath("/", "layout");
   return true;
 }

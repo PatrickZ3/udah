@@ -38,6 +38,7 @@ async function userWithTwoMeds(id: string) {
         id: m.scheduleId,
         userId: id,
         medicationId: m.medicationId,
+        timezone: "America/Toronto",
         kind: "daily" as const,
         timeOfDay: "08:00",
         quantity: 1,

@@ -99,8 +99,5 @@ export const reminderEnv = () =>
 export const qstashEnv = () =>
   lazyEnv(z.object({ QSTASH_CURRENT_SIGNING_KEY: z.string().min(1), QSTASH_NEXT_SIGNING_KEY: z.string().min(1) }), "QStash");
 
-/** HMAC key for demo_signups.ip_hash (decision #11); its own secret so it rotates alone. */
-export const demoEnv = () => lazyEnv(z.object({ DEMO_IP_SECRET: z.string().min(32, "use `openssl rand -base64 32`") }), "demo");
-
 /** Vercel Cron sends `Authorization: Bearer $CRON_SECRET`; the demo cleanup runs only with it. */
 export const cronEnv = () => lazyEnv(z.object({ CRON_SECRET: z.string().min(16) }), "cron");

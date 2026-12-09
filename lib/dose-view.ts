@@ -33,7 +33,7 @@ export async function loadDoseView(user: { id: string; timezone: string }, occur
   const tz = user.timezone;
   let occurrence;
   try {
-    occurrence = await loadOccurrence(user.id, tz, occurrenceId);
+    occurrence = await loadOccurrence(user.id, occurrenceId);
   } catch (e) {
     if (e instanceof NotFoundError) return null;
     throw e;

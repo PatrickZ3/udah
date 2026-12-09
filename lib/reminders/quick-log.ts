@@ -16,14 +16,14 @@ export const QUICK_SNOOZE_MIN = 10; // one of SNOOZE_MINUTES
 export async function quickLog(token: string, action: "take" | "snooze", now = new Date()): Promise<{ count: number } | null> {
   const claims = verifyReminderToken(token, reminderEnv().REMINDER_TOKEN_SECRET, now);
   if (!claims) return null;
-  const owner = await db.query.user.findFirst({ columns: { id: true, timezone: true }, where: eq(user.id, claims.userId) });
+  const owner = await db.query.user.findFirst({ columns: { id: true }, where: eq(user.id, claims.userId) });
   if (!owner) return null;
 
   // Re-check every id against the user's own schedules, as for in-app logging (decision B).
   const doses: { scheduleId: string; scheduledFor: Date }[] = [];
   for (const id of claims.occurrenceIds) {
     try {
-      const o = await loadOccurrence(owner.id, owner.timezone, id);
+      const o = await loadOccurrence(owner.id, id);
       if (!o.beforeStart && canLogAt(o.scheduledFor, now)) doses.push({ scheduleId: o.schedule.id, scheduledFor: o.scheduledFor });
     } catch (e) {
       if (!(e instanceof NotFoundError)) throw e; // schedule deleted with its medication since: skip it

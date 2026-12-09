@@ -26,11 +26,12 @@ const rule = (over: Partial<ScheduleRule> = {}): ScheduleRule => ({
   endDate: null,
   effectiveFrom: new Date("2025-12-01T00:00:00Z"),
   effectiveTo: null,
+  timezone: TZ,
   ...over,
 });
 
 const iso = (from: string, to: string, r: ScheduleRule) =>
-  expandSchedule(r, new Date(from), new Date(to), TZ).map((o) => o.scheduledFor.toISOString());
+  expandSchedule(r, new Date(from), new Date(to)).map((o) => o.scheduledFor.toISOString());
 
 describe("expandSchedule", () => {
   it("daily: one dose per local day", () => {
@@ -69,7 +70,7 @@ describe("expandSchedule", () => {
 
   it("every 5 h: 08, 13, 18, 23, 04 then back to 08", () => {
     const r = rule({ kind: "interval", intervalHours: 5 });
-    const local = expandSchedule(r, new Date("2026-01-10T13:00:00Z"), new Date("2026-01-11T13:00:01Z"), TZ).map(
+    const local = expandSchedule(r, new Date("2026-01-10T13:00:00Z"), new Date("2026-01-11T13:00:01Z")).map(
       (o) => (o.scheduledFor.getUTCHours() + 24 - 5) % 24,
     );
     expect(local).toEqual([8, 13, 18, 23, 4, 8]);
@@ -93,7 +94,7 @@ describe("expandSchedule", () => {
     const editedAt = new Date("2026-01-11T15:00:00Z"); // 10:00 local, after the 08:00 dose
     const oldV = rule({ effectiveTo: editedAt });
     const newV = rule({ id: "99999999-2222-4333-8444-555555555555", timeOfDay: "09:00", effectiveFrom: editedAt });
-    const out = expandSchedules([oldV, newV], new Date("2026-01-10T05:00:00Z"), new Date("2026-01-13T05:00:00Z"), TZ);
+    const out = expandSchedules([oldV, newV], new Date("2026-01-10T05:00:00Z"), new Date("2026-01-13T05:00:00Z"));
     expect(out.map((o) => [o.scheduleId.slice(0, 1), o.scheduledFor.toISOString()])).toEqual([
       ["1", "2026-01-10T13:00:00.000Z"],
       ["1", "2026-01-11T13:00:00.000Z"],
@@ -126,7 +127,7 @@ describe("expandSchedule", () => {
 
     it("every 1 h on spring-forward day: 23 doses, no duplicates", () => {
       const r = rule({ kind: "interval", intervalHours: 1, timeOfDay: "00:00" });
-      const out = expandSchedule(r, new Date("2026-03-08T05:00:00Z"), new Date("2026-03-09T04:00:00Z"), TZ);
+      const out = expandSchedule(r, new Date("2026-03-08T05:00:00Z"), new Date("2026-03-09T04:00:00Z"));
       expect(out).toHaveLength(23);
       expect(new Set(out.map((o) => o.scheduledFor.getTime())).size).toBe(23);
     });
@@ -137,7 +138,7 @@ describe("before the start", () => {
   // Starts Mar 10 (EDT); Mar 8 is spring-forward day in Toronto.
   const started = rule({ startDate: "2026-03-10", effectiveFrom: new Date("2026-03-10T04:00:00Z") });
   const before = (r: ScheduleRule, from: string, to: string) =>
-    expandBeforeStart(r, new Date(from), new Date(to), TZ).map((o) => o.scheduledFor.toISOString());
+    expandBeforeStart(r, new Date(from), new Date(to)).map((o) => o.scheduledFor.toISOString());
 
   it("expands up to the start, across a DST change", () => {
     expect(before(started, "2026-03-07T05:00:00Z", "2026-03-12T04:00:00Z")).toEqual([

@@ -43,10 +43,10 @@ export function buildDoseItems(args: {
   const todayStart = localDayStart(now, timeZone);
   const before = meds
     .flatMap((m) => firstVersion(m.schedules))
-    .flatMap((r) => expandBeforeStart(r, from, to, timeZone))
+    .flatMap((r) => expandBeforeStart(r, from, to))
     .filter((o) => events.has(key(o.scheduleId, o.scheduledFor)) || (args.includeBeforeStart && o.scheduledFor < todayStart));
   const tagged = [
-    ...expandSchedules(meds.flatMap((m) => m.schedules), from, to, timeZone).map((o) => ({ ...o, beforeStart: false })),
+    ...expandSchedules(meds.flatMap((m) => m.schedules), from, to).map((o) => ({ ...o, beforeStart: false })),
     ...before.map((o) => ({ ...o, beforeStart: true })),
   ].sort((a, b) => a.scheduledFor.getTime() - b.scheduledFor.getTime());
 

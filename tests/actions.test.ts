@@ -3,7 +3,9 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db/client";
 import * as s from "@/lib/db/schema";
-import { occurrenceId } from "@/lib/schedule/expand";
+import { getMedication } from "@/lib/queries";
+import { localDayStart, occurrenceId } from "@/lib/schedule/expand";
+import { buildDoseItems } from "@/lib/schedule/items";
 
 // Runs the real Server Actions against the Neon test branch; only the session and
 // Next's navigation/caching helpers are faked.
@@ -59,6 +61,7 @@ async function userWithSchedule(id: string) {
       id: scheduleId,
       userId: id,
       medicationId,
+      timezone: "America/Toronto",
       kind: "daily",
       timeOfDay: "08:00",
       quantity: 1,
@@ -166,6 +169,7 @@ describe("doses before the start date (2026-01-01)", () => {
       id: laterId,
       userId: "a",
       medicationId,
+      timezone: "America/Toronto",
       kind: "daily",
       timeOfDay: "08:00",
       quantity: 1,
@@ -382,6 +386,34 @@ describe("settings", () => {
     expect(await setTimezone("Asia/Jakarta")).toBe(true);
     const users = await db.select({ id: s.user.id, tz: s.user.timezone }).from(s.user);
     expect(Object.fromEntries(users.map((u) => [u.id, u.tz]))).toEqual({ a: "Asia/Jakarta", b: "America/Toronto" });
+  });
+
+  it("changing zone keeps past logged doses matched, and moves only future doses (decision R)", async () => {
+    const { medicationId, scheduleId } = await userWithSchedule("a");
+    as("a");
+    const scheduledFor = yesterday8am();
+    await db.insert(s.doseEvents).values({ userId: "a", scheduleId, scheduledFor, status: "taken", takenAt: scheduledFor });
+
+    expect(await setTimezone("Asia/Tokyo")).toBe(true);
+    const med = await getMedication("a", medicationId);
+    const events = await db.select().from(s.doseEvents);
+    const tomorrow = localDayStart(new Date(), "Asia/Tokyo", 1);
+    const items = buildDoseItems({
+      meds: [med],
+      events,
+      from: new Date(scheduledFor.getTime() - 3_600_000),
+      to: new Date(tomorrow.getTime() + 86_400_000),
+      timeZone: "Asia/Tokyo",
+      now: new Date(),
+      missedAfterMin: 120,
+    });
+    // Yesterday's dose is still the logged one, at the same instant.
+    expect(items[0]).toMatchObject({ scheduledFor, status: "taken" });
+    // From tomorrow (Tokyo), 8 AM means 8 AM in Tokyo.
+    expect(items.at(-1)!.scheduledFor).toEqual(new Date(tomorrow.getTime() + 8 * 3_600_000));
+    // The old id still opens, so the record can still be edited or removed.
+    await expect(clearDose(occurrenceId({ scheduleId, scheduledFor }))).resolves.toBeUndefined();
+    expect(await db.$count(s.doseEvents)).toBe(0);
   });
 });
 

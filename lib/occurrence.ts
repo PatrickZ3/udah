@@ -12,7 +12,7 @@ import { expandBeforeStart, expandSchedule, firstVersion, parseOccurrenceId } fr
  * the medication started counts only on its first version (`beforeStart`); `firstVersionIds`
  * are the rows whose start would move back.
  */
-export async function loadOccurrence(userId: string, timeZone: string, occurrenceId: string) {
+export async function loadOccurrence(userId: string, occurrenceId: string) {
   const parsed = parseOccurrenceId(occurrenceId);
   if (!parsed) throw new NotFoundError();
   const schedule = await db.query.schedules.findFirst({
@@ -22,9 +22,9 @@ export async function loadOccurrence(userId: string, timeZone: string, occurrenc
   if (!schedule) throw new NotFoundError();
   const t = parsed.scheduledFor;
   const end = new Date(t.getTime() + 1000);
-  if (expandSchedule(schedule, t, end, timeZone).length === 1) return { schedule, scheduledFor: t, beforeStart: false, firstVersionIds: [] };
+  if (expandSchedule(schedule, t, end).length === 1) return { schedule, scheduledFor: t, beforeStart: false, firstVersionIds: [] };
 
   const first = firstVersion(schedule.medication.schedules);
-  if (!first.some((r) => r.id === schedule.id) || expandBeforeStart(schedule, t, end, timeZone).length !== 1) throw new NotFoundError();
+  if (!first.some((r) => r.id === schedule.id) || expandBeforeStart(schedule, t, end).length !== 1) throw new NotFoundError();
   return { schedule, scheduledFor: t, beforeStart: true, firstVersionIds: first.map((r) => r.id) };
 }

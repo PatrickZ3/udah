@@ -113,7 +113,7 @@ async function dispatchForUser(userId: string, timeZone: string, now: Date, secr
     followupAfterMin: settings.followupAfterMin,
     quietHoursStart: settings.quietHoursStart,
     quietHoursEnd: settings.quietHoursEnd,
-    occurrences: expandSchedules(rules, from, to, timeZone),
+    occurrences: expandSchedules(rules, from, to),
     recorded: new Set(events.map(occurrenceId)),
     sent: new Set(logs.map((l) => `${occurrenceId(l)}|${l.kind}`)),
     snoozes,

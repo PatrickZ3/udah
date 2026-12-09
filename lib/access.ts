@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { auth } from "@/lib/auth";
 
@@ -34,14 +34,4 @@ export class NotFoundError extends Error {
  */
 export function assertOwner(resource: { userId: string } | null | undefined, userId: string) {
   if (!resource || resource.userId !== userId) throw new NotFoundError();
-}
-
-/** For pages: show the 404 page for NotFoundError; let real failures reach error.tsx. */
-export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
-  try {
-    return await promise;
-  } catch (e) {
-    if (e instanceof NotFoundError) notFound();
-    throw e;
-  }
 }

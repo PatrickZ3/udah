@@ -18,7 +18,7 @@ async function createUserWithData(id: string) {
     db.insert(s.userSettings).values({ userId: id }),
     db.insert(s.medications).values({ id: medicationId, userId: id, name: "Test med" }),
     db.insert(s.schedules).values({
-      id: scheduleId, userId: id, medicationId, kind: "daily", timeOfDay: "08:00", quantity: 1, startDate: "2026-10-01",
+      id: scheduleId, userId: id, medicationId, timezone: "America/Toronto", kind: "daily", timeOfDay: "08:00", quantity: 1, startDate: "2026-10-01",
     }),
     db.insert(s.doseEvents).values({ userId: id, scheduleId, scheduledFor: at, status: "taken", takenAt: at }),
     db.insert(s.doseSnoozes).values({ userId: id, scheduleId, scheduledFor: at, snoozedUntil: at }),
