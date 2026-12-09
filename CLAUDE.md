@@ -43,7 +43,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - [x] Vercel project live at https://udah-plum.vercel.app (production branch `main`). Production env vars set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `VAPID_*` (4), `REMINDER_TOKEN_SECRET`, `QSTASH_CURRENT/NEXT_SIGNING_KEY`.
 - [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
-- [ ] Neon `main` password reset after it was pasted in chat (2026-12-08): not confirmed yet. Then update `DATABASE_URL` in Vercel + redeploy.
+- [x] Neon `main` password reset after it was pasted in chat (2026-12-08); Vercel `DATABASE_URL` updated.
 - Step 13 will need: a migration on `main`, a daily Vercel Cron for demo cleanup (`vercel.json`).
 
 ## Current status
