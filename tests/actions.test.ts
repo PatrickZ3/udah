@@ -130,6 +130,28 @@ describe("dose actions", () => {
     expect(row).toMatchObject({ status: "skipped", skipReason: "Ran out", takenAt: null });
   });
 
+  it("records one side effect and a note with the dose; one-tap Taken keeps them, an empty pick clears them", async () => {
+    const { scheduleId } = await userWithSchedule("a");
+    const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
+    as("a");
+    const taken = { status: "taken", when: "scheduled" };
+    expect(await logDose(id, {}, form({ ...taken, sideEffect: "Dizziness" }))).toEqual({ error: "Choose how bad it was" });
+    expect(await logDose(id, {}, form({ ...taken, sideEffect: "Other", sideEffectOther: " ", sideEffectSeverity: "mild" }))).toEqual({
+      error: "Describe the side effect",
+    });
+    expect(await db.$count(s.doseEvents)).toBe(0);
+
+    await logDose(id, {}, form({ ...taken, sideEffect: "Other", sideEffectOther: " Rash ", sideEffectSeverity: "moderate", note: "After lunch" }));
+    expect((await db.select().from(s.doseEvents))[0]).toMatchObject({ sideEffect: "Rash", sideEffectSeverity: "moderate", note: "After lunch" });
+
+    await takeNow(id);
+    expect((await db.select().from(s.doseEvents))[0]).toMatchObject({ sideEffect: "Rash", note: "After lunch" });
+
+    // A severity left over without a side effect is dropped, not stored.
+    await logDose(id, {}, form({ ...taken, sideEffectSeverity: "mild" }));
+    expect((await db.select().from(s.doseEvents))[0]).toMatchObject({ sideEffect: null, sideEffectSeverity: null, note: null });
+  });
+
   it("snooze writes a snooze, never a dose event", async () => {
     const { scheduleId } = await userWithSchedule("a");
     as("a");

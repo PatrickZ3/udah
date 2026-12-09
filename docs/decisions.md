@@ -117,3 +117,8 @@ Design decisions that refine or change the original proposal. Settled 2026-12-03
   - sign-up: 10 per IP per hour (every attempt counts);
   - demo: unchanged (5 per IP per hour, 100 a day).
   - Keys are `scope:` + an HMAC of the IP or email, never the raw value. The HMAC key is derived from `BETTER_AUTH_SECRET` with its own label, so no extra secret is needed and `DEMO_IP_SECRET` is gone; rotating the auth secret only resets the limits. Rows older than 24 h are deleted by the daily cleanup. Check-then-record isn't atomic (a parallel burst can pass a few over), as before.
+- **T. Side-effect log (V1.5; changes F):** no `side_effects` table. One dose has at most one self-reported side effect, so it lives on the dose: `dose_events.side_effect` (a preset chip or the user's own words, max 60), `side_effect_severity` (`mild | moderate | severe`, required with a side effect, enforced by a check) and `note` ("Note for your doctor", max 500, with or without a side effect). Migration `0009_side_effects`.
+  - Logged only from the Log a dose modal (taken **or** skipped), as in the mockup. Saving the form with no chip clears the side effect; a one-tap Taken (Today or a notification) never touches it. Undo / Remove this record removes it with the dose.
+  - No standalone side effects (one not tied to a dose) and no several-per-dose: both would need a separate table, so that's the upgrade if either is ever wanted.
+  - The severe-side-effect line ("contact your pharmacist or doctor, or call 911") is plain text, always shown, no Cek. Nothing is interpreted: Udah? only records what was reported.
+  - The demo / seed history gets a few synthetic mild and moderate side effects so Insights and the report have data.

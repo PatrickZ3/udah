@@ -22,7 +22,16 @@ export type DoseView = {
   canSnooze: boolean;
   soundEnabled: boolean;
   startedOn: Date | null; // set when the dose is from before the medication's start: logging can move the start back
-  form: { initialStatus: "taken" | "skipped"; initialReason: string | null; initialTakenAt: string; nowLocal: string; scheduledLocal: string };
+  form: {
+    initialStatus: "taken" | "skipped";
+    initialReason: string | null;
+    initialTakenAt: string;
+    nowLocal: string;
+    scheduledLocal: string;
+    initialSideEffect: string | null;
+    initialSeverity: "mild" | "moderate" | "severe" | null;
+    initialNote: string | null;
+  };
 };
 
 /** Presets from links: "Skip" / "I missed it" → skipped, "I took it" → the scheduled time. */
@@ -71,6 +80,9 @@ export async function loadDoseView(user: { id: string; timezone: string }, occur
       initialTakenAt: toLocalInput(event?.takenAt ?? (preset.when === "scheduled" ? scheduledFor : now), tz),
       nowLocal: toLocalInput(now, tz),
       scheduledLocal: toLocalInput(scheduledFor, tz),
+      initialSideEffect: event?.sideEffect ?? null,
+      initialSeverity: event?.sideEffectSeverity ?? null,
+      initialNote: event?.note ?? null,
     },
   };
 }

@@ -5,7 +5,8 @@ import { logDose, type DoseFormState } from "@/actions/doses";
 import { chipClass, Choice } from "@/components/choice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SKIP_REASONS } from "@/lib/validation/dose";
+import { cn } from "@/lib/utils";
+import { NOTE_MAX, SEVERITIES, SIDE_EFFECT_MAX, SIDE_EFFECTS, SKIP_REASONS } from "@/lib/validation/dose";
 
 export type LogDoseFormProps = {
   occurrenceId: string;
@@ -14,6 +15,9 @@ export type LogDoseFormProps = {
   initialTakenAt: string; // datetime-local value
   nowLocal: string;
   scheduledLocal: string;
+  initialSideEffect: string | null;
+  initialSeverity: (typeof SEVERITIES)[number] | null;
+  initialNote: string | null;
   moveStart?: { startedOn: string; thisDay: string }; // a dose from before the medication's start date
   onSaved: (saved: NonNullable<DoseFormState["saved"]>) => void;
 };
@@ -81,6 +85,27 @@ export function LogDoseForm({ onSaved, ...props }: LogDoseFormProps) {
         </fieldset>
       )}
 
+      <SideEffectFields initialSideEffect={props.initialSideEffect} initialSeverity={props.initialSeverity} />
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor="note" className="text-lg font-bold">
+          Note for your doctor (optional)
+        </label>
+        <textarea
+          id="note"
+          name="note"
+          rows={2}
+          maxLength={NOTE_MAX}
+          defaultValue={props.initialNote ?? ""}
+          className="w-full rounded-control border border-input bg-surface px-4 py-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+      </div>
+
+      {/* Plain words, no Cek: this is the serious moment (CLAUDE.md mascot rules). */}
+      <p className="rounded-control bg-surface-muted px-4 py-3 text-sm text-ink-soft">
+        Udah? records what you report. It does not give medical advice. If a side effect is severe, contact your pharmacist or doctor, or call 911 in an emergency.
+      </p>
+
       {props.moveStart && (
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-1 text-lg font-bold">Count from {props.moveStart.thisDay}?</legend>
@@ -109,5 +134,67 @@ export function LogDoseForm({ onSaved, ...props }: LogDoseFormProps) {
         </Button>
       </div>
     </form>
+  );
+}
+
+const isPreset = (v: string | null) => (SIDE_EFFECTS as readonly string[]).includes(v ?? "");
+const severityClass = cn(chipClass, "justify-center rounded-control px-2");
+
+/** "Any side effects?": one chip (tap again to clear), then how bad it was (decision T). */
+function SideEffectFields({ initialSideEffect, initialSeverity }: Pick<LogDoseFormProps, "initialSideEffect" | "initialSeverity">) {
+  const [picked, setPicked] = useState<string | null>(initialSideEffect && !isPreset(initialSideEffect) ? "Other" : initialSideEffect);
+  const [other, setOther] = useState(initialSideEffect && !isPreset(initialSideEffect) ? initialSideEffect : "");
+  const name = picked === "Other" ? other.trim() : picked;
+
+  return (
+    <>
+      <fieldset>
+        <legend className="mb-3 text-lg font-bold">Any side effects? (optional)</legend>
+        <div className="flex flex-wrap gap-3">
+          {[...SIDE_EFFECTS, "Other"].map((v) => (
+            <Choice
+              key={v}
+              className={v === "Other" ? cn(chipClass, "border-dashed") : chipClass}
+              type="radio"
+              name="sideEffect"
+              value={v}
+              checked={picked === v}
+              onChange={() => setPicked(v)}
+              // A radio can't be unticked, so tapping the picked chip again clears it.
+              onClick={() => picked === v && setPicked(null)}
+            >
+              {v === "Other" ? "+ Other" : v}
+            </Choice>
+          ))}
+        </div>
+        {picked && (
+          <Button type="button" variant="link" className="mt-1 px-0" onClick={() => setPicked(null)}>
+            No side effect
+          </Button>
+        )}
+      </fieldset>
+
+      {picked === "Other" && (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="sideEffectOther" className="text-lg font-bold">
+            What was it?
+          </label>
+          <Input id="sideEffectOther" name="sideEffectOther" value={other} onChange={(e) => setOther(e.target.value)} maxLength={SIDE_EFFECT_MAX} required />
+        </div>
+      )}
+
+      {picked && (
+        <fieldset>
+          <legend className="mb-3 text-lg font-bold">How bad is {name ? `the ${name.toLowerCase()}` : "it"}?</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {SEVERITIES.map((v) => (
+              <Choice key={v} className={severityClass} type="radio" name="sideEffectSeverity" value={v} defaultChecked={initialSeverity === v} required>
+                {v[0].toUpperCase() + v.slice(1)}
+              </Choice>
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </>
   );
 }

@@ -83,7 +83,11 @@ export function buildDemoHistory(userId: string, tz: string, nowMs: number, newI
         const roll = random();
         if (roll < 0.85) {
           const lateMin = Math.floor(random() * 45);
-          out.doseEvents.push({ userId, scheduleId, scheduledFor, status: "taken", takenAt: new Date(scheduledFor.getTime() + lateMin * 60_000) });
+          // A few synthetic side effects so Insights and the report have something to show; reuses
+          // `roll` so the rest of the seeded history stays the same.
+          const sideEffect =
+            roll < 0.03 ? { sideEffect: roll < 0.01 ? "Nausea" : "Dizziness", sideEffectSeverity: roll < 0.005 ? ("moderate" as const) : ("mild" as const) } : {};
+          out.doseEvents.push({ userId, scheduleId, scheduledFor, status: "taken", takenAt: new Date(scheduledFor.getTime() + lateMin * 60_000), ...sideEffect });
         } else if (roll < 0.92) {
           out.doseEvents.push({
             userId,
