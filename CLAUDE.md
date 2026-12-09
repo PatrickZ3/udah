@@ -33,7 +33,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 **Code**
 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
-- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [ ] doctor report PDF
+- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [ ] doctor report PDF · [ ] slide animation when switching Insights ranges (the new range slides in, instead of today's fade + growing bars; keep it `motion-safe:` only)
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
@@ -44,7 +44,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
 - [x] Neon `main` password reset after it was pasted in chat (2026-12-08); Vercel `DATABASE_URL` updated.
-- [x] Step 13 live (PR #12, 2026-12-09): `CRON_SECRET` set on Production (`DEMO_IP_SECRET` is no longer used after the V1 review; delete it from Vercel), "Try the demo" works. [ ] Confirm the first scheduled `/api/cron/demo-cleanup` run (09:00 UTC) shows 200 in Vercel → Cron Jobs → View Logs; a 401 means `CRON_SECRET` needs resetting + redeploy.
+- [x] Step 13 live (PR #12, 2026-12-09): `CRON_SECRET` set on Production, "Try the demo" works.
 
 ## Current status
 
@@ -69,7 +69,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1.5 side-effect log done: `dose_events.side_effect` / `side_effect_severity` / `note` (migration `0009_side_effects`, no separate table), chips + severity + note in the Log a dose modal, shown in the medication's Recent log, synthetic side effects in the seed. Decision T.
 - Several side effects per dose done: `side_effects` table (migrations `0010` + `0011` backfill, `0012` final copy + `0013` drops the old columns), multi-select chips with a severity per symptom, `getDoseEvents` returns `sideEffects`. Decision U.
 - V1.5 Insights done: `/insights?range=14|30|90|all`, pure `lib/adherence.ts` (missed doses count against "recorded doses taken"), div bars sized to the span (day / week / month) that grow in on a range switch, by medication + time-of-day sentence, skip reasons, side-effect counts. No Recharts. Decision V.
-- Next step: V1.5, doctor report PDF.
+- Next step: V1.5, doctor report PDF, then the Insights slide animation.
 
 ## Stack
 
