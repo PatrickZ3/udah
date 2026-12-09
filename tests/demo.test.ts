@@ -21,10 +21,14 @@ describe("demo (pure)", () => {
     const h = buildDemoHistory("demo-1", "America/Toronto", NOW.getTime());
     expect(h.medications).toHaveLength(4);
     expect(h.doseEvents.length).toBeGreaterThan(50);
-    const owners = new Set([...h.medications, ...h.schedules, ...h.doseEvents].map((r) => r.userId));
+    const owners = new Set([...h.medications, ...h.schedules, ...h.doseEvents, ...h.sideEffects].map((r) => r.userId));
     expect([...owners]).toEqual(["demo-1"]);
     // Nothing logged in the future.
     expect(h.doseEvents.every((e) => e.scheduledFor < NOW)).toBe(true);
+    // Every side effect hangs off a taken dose (the foreign key needs the dose row).
+    expect(h.sideEffects.length).toBeGreaterThan(0);
+    const taken = new Set(h.doseEvents.filter((e) => e.status === "taken").map((e) => `${e.scheduleId}@${e.scheduledFor.getTime()}`));
+    expect(h.sideEffects.every((e) => taken.has(`${e.scheduleId}@${e.scheduledFor.getTime()}`))).toBe(true);
   });
 });
 

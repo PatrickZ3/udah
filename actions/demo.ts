@@ -44,6 +44,7 @@ export async function startDemo(_prev: DemoFormState, formData: FormData): Promi
       db.insert(s.medications).values(history.medications),
       db.insert(s.schedules).values(history.schedules),
       db.insert(s.doseEvents).values(history.doseEvents),
+      db.insert(s.sideEffects).values(history.sideEffects),
     ]);
   } catch (e) {
     // Don't leave the visitor signed in to an empty demo they can't leave from the sign-in page.

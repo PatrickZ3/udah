@@ -6,11 +6,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { db } from "@/lib/db/client";
-import { doseEvents, doseSnoozes, schedules } from "@/lib/db/schema";
+import { doseEvents, doseSnoozes, schedules, sideEffects } from "@/lib/db/schema";
 import { loadOccurrence } from "@/lib/occurrence";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { canLogAt } from "@/lib/schedule/status";
-import { NOTE_MAX, SEVERITIES, SIDE_EFFECT_MAX, SIDE_EFFECTS, SKIP_REASONS, SNOOZE_MINUTES } from "@/lib/validation/dose";
+import { NOTE_MAX, parseSideEffects, SKIP_REASONS, SNOOZE_MINUTES } from "@/lib/validation/dose";
 
 // Actions return results instead of redirecting: the client shows the toast / Undo and
 // closes the modal, so the same actions work from any page and any future (v0) UI.
@@ -27,8 +27,8 @@ function upsertEvent(row: typeof doseEvents.$inferInsert) {
         status: row.status,
         takenAt: row.takenAt ?? null,
         skipReason: row.skipReason ?? null,
-        // Only the full form sends these; a one-tap Taken keeps what was already recorded.
-        ...("sideEffect" in row && { sideEffect: row.sideEffect, sideEffectSeverity: row.sideEffectSeverity, note: row.note }),
+        // Only the full form sends a note; a one-tap Taken keeps what was already recorded.
+        ...("note" in row && { note: row.note }),
         updatedAt: new Date(),
       },
     });
@@ -75,20 +75,7 @@ function parseLocalDateTime(value: string, timeZone: string): Date | null {
   return new Date(new TZDate(y, mo - 1, d, h, mi, timeZone).getTime());
 }
 
-// One self-reported side effect per dose (decision T). Picking none clears it.
-const extrasSchema = z
-  .object({
-    sideEffect: z.enum([...SIDE_EFFECTS, "Other"]).optional(),
-    sideEffectOther: z.string().trim().max(SIDE_EFFECT_MAX, `Keep it under ${SIDE_EFFECT_MAX} characters`).optional(),
-    sideEffectSeverity: z.enum(SEVERITIES).optional(),
-    note: z.string().trim().max(NOTE_MAX, `Keep the note under ${NOTE_MAX} characters`).optional(),
-  })
-  .transform((v, ctx) => {
-    const sideEffect = v.sideEffect === "Other" ? v.sideEffectOther || null : (v.sideEffect ?? null);
-    if (v.sideEffect === "Other" && !sideEffect) ctx.addIssue({ code: "custom", message: "Describe the side effect" });
-    if (sideEffect && !v.sideEffectSeverity) ctx.addIssue({ code: "custom", message: "Choose how bad it was" });
-    return { sideEffect, sideEffectSeverity: sideEffect ? v.sideEffectSeverity! : null, note: v.note || null };
-  });
+const noteSchema = z.string().trim().max(NOTE_MAX, `Keep the note under ${NOTE_MAX} characters`).optional();
 
 const moveStartSchema = z.enum(["yes", "no"]).default("no");
 
@@ -101,8 +88,10 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
   const parsed = logSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Choose taken or skipped" };
   const input = parsed.data;
-  const extras = extrasSchema.safeParse(Object.fromEntries(formData));
-  if (!extras.success) return { error: extras.error.issues[0]?.message ?? "Check the side effect" };
+  const note = noteSchema.safeParse(formData.get("note") ?? undefined);
+  if (!note.success) return { error: note.error.issues[0].message };
+  const effects = parseSideEffects(formData);
+  if ("error" in effects) return { error: effects.error };
   const moveStart = moveStartSchema.safeParse(formData.get("moveStart") ?? undefined);
   if (!moveStart.success) return { error: "Choose whether to count from this day" };
   const existing = await db.query.doseEvents.findFirst({
@@ -112,7 +101,7 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
 
   let row: typeof doseEvents.$inferInsert;
   if (input.status === "skipped") {
-    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "skipped", skipReason: input.skipReason, ...extras.data };
+    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "skipped", skipReason: input.skipReason, note: note.data || null };
   } else {
     let takenAt = input.when === "scheduled" ? scheduledFor : now;
     if (input.when === "other") {
@@ -122,24 +111,27 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
       if (!canLogAt(scheduledFor, t)) return { error: "That's more than 1 hour before the dose was due" };
       takenAt = t;
     }
-    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt, ...extras.data };
+    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt, note: note.data || null };
   }
   const moveBack = beforeStart && moveStart.data === "yes";
-  if (moveBack) {
+  const day = localDateKey(scheduledFor, schedule.timezone);
+  // One batch (a transaction): the dose, then its side effects replaced wholesale (decision U).
+  await db.batch([
+    upsertEvent(row),
+    db.delete(sideEffects).where(and(eq(sideEffects.userId, user.id), eq(sideEffects.scheduleId, schedule.id), eq(sideEffects.scheduledFor, scheduledFor))),
+    ...effects.data.map((e) => db.insert(sideEffects).values({ userId: user.id, scheduleId: schedule.id, scheduledFor, ...e })),
     // The one in-place schedule edit (decision M): nothing can be recorded before the start, so
     // moving the first version's start back changes no history; earlier days just start counting.
     // In the first version's own zone: its start date and times are wall-clock there.
-    const day = localDateKey(scheduledFor, schedule.timezone);
-    await db.batch([
-      db
-        .update(schedules)
-        .set({ startDate: day, effectiveFrom: dateKeyStart(day, schedule.timezone) })
-        .where(and(eq(schedules.userId, user.id), inArray(schedules.id, firstVersionIds))),
-      upsertEvent(row),
-    ]);
-  } else {
-    await upsertEvent(row);
-  }
+    ...(moveBack
+      ? [
+          db
+            .update(schedules)
+            .set({ startDate: day, effectiveFrom: dateKeyStart(day, schedule.timezone) })
+            .where(and(eq(schedules.userId, user.id), inArray(schedules.id, firstVersionIds))),
+        ]
+      : []),
+  ]);
   await clearSnooze(schedule.id, scheduledFor);
   done();
   // wasNew drives the Undo toast; moving the start is permanent, so no Undo is offered then.

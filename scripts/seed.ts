@@ -39,7 +39,7 @@ async function main() {
   console.log(`seed → DATABASE_URL @ ${new URL(url).hostname.split(".")[0]}`);
 
   const userId = randomUUID();
-  const { medications, schedules, doseEvents } = buildDemoHistory(userId, TZ, Date.now());
+  const { medications, schedules, doseEvents, sideEffects } = buildDemoHistory(userId, TZ, Date.now());
 
   // One atomic batch (the HTTP driver has no interactive transactions).
   // Deleting the old demo user cascades to all of its rows.
@@ -57,10 +57,11 @@ async function main() {
     db.insert(s.medications).values(medications),
     db.insert(s.schedules).values(schedules),
     db.insert(s.doseEvents).values(doseEvents),
+    db.insert(s.sideEffects).values(sideEffects),
   ]);
 
   console.log(`Password: ${custom ? "the SEED_PASSWORD you set" : DEV_PASSWORD}`);
-  console.log(`Seeded ${EMAIL}: ${medications.length} medications, ${schedules.length} schedules, ${doseEvents.length} dose events.`);
+  console.log(`Seeded ${EMAIL}: ${medications.length} medications, ${schedules.length} schedules, ${doseEvents.length} dose events, ${sideEffects.length} side effects.`);
 }
 
 main().catch((err) => {
