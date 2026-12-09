@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // The V1 flow (decision E): sign in → add a medication → log a dose → see it on the medication's
-// details, then in Insights (V1.5). A fresh account per run keeps the seeded demo data untouched, and deleting it afterwards
+// details, then in Insights and the doctor report (V1.5). A fresh account per run keeps the seeded demo data untouched, and deleting it afterwards
 // (in afterEach, so it runs even when the test fails) leaves nothing behind in the dev DB.
 const med = "Testamol";
 
@@ -13,7 +13,7 @@ test.afterEach(async ({ page }) => {
   await page.waitForURL(/\/sign-in\?deleted=1/);
 });
 
-test("sign up → add medication → mark taken → see it in the recent log and Insights", async ({ page }) => {
+test("sign up → add medication → mark taken → see it in the recent log, Insights and the report", async ({ page }) => {
   await page.goto("/sign-up");
   await page.getByLabel("Your name").fill("E2E Patient");
   await page.getByLabel("Email").fill(`e2e-${Date.now()}@udah.test`);
@@ -41,4 +41,10 @@ test("sign up → add medication → mark taken → see it in the recent log and
   await page.goto("/insights");
   await expect(page.getByText("1 of 1 doses")).toBeVisible();
   await expect(page.getByRole("region", { name: "By medication" })).toContainText(`${med}100%`);
+
+  await page.goto("/report");
+  await expect(page.getByRole("article", { name: "Report preview" })).toContainText("1 of 1 doses");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download PDF" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^udah-report-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.pdf$/);
 });

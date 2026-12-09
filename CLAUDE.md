@@ -33,7 +33,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 **Code**
 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
-- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [ ] doctor report PDF · [ ] slide animation when switching Insights ranges (the new range slides in, instead of today's fade + growing bars; keep it `motion-safe:` only)
+- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [x] doctor report PDF (PR #21) · [ ] slide animation when switching Insights ranges (the new range slides in, instead of today's fade + growing bars; keep it `motion-safe:` only)
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
@@ -69,7 +69,8 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1.5 side-effect log done: `dose_events.side_effect` / `side_effect_severity` / `note` (migration `0009_side_effects`, no separate table), chips + severity + note in the Log a dose modal, shown in the medication's Recent log, synthetic side effects in the seed. Decision T.
 - Several side effects per dose done: `side_effects` table (migrations `0010` + `0011` backfill, `0012` final copy + `0013` drops the old columns), multi-select chips with a severity per symptom, `getDoseEvents` returns `sideEffects`. Decision U.
 - V1.5 Insights done: `/insights?range=14|30|90|all`, pure `lib/adherence.ts` (missed doses count against "recorded doses taken"), div bars sized to the span (day / week / month) that grow in on a range switch, by medication + time-of-day sentence, skip reasons, side-effect counts. No Recharts. Decision V.
-- Next step: V1.5, doctor report PDF, then the Insights slide animation.
+- V1.5 doctor report done: `/report?range=30|90` or `?from=&to=`, preview card + Include toggles (`?effects=0`, `?notes=0`), `GET /api/report/pdf` (`@react-pdf/renderer`, download only, `no-store`), Print via `print:hidden`, pure `lib/report.ts` + `lib/report-load.ts`, "Doctor report" in the nav, flow e2e downloads the PDF. Decision W.
+- Next step: V1.5, the Insights slide animation.
 
 ## Stack
 
@@ -139,7 +140,7 @@ lib/db/schema.ts, client.ts
 lib/auth.ts, auth-client.ts, access.ts
 lib/schedule/expand.ts, status.ts
 lib/rate-limit.ts              Postgres rate limits (demo, sign-in, sign-up)
-lib/adherence.ts, supply.ts, push.ts, report.ts
+lib/adherence.ts, supply.ts, push.ts, report.ts (+ report-load.ts)
 lib/reminders/dispatch.ts
 lib/drugs/dpd.ts               Health Canada DPD client + cache
 lib/pharmacies.ts              Overpass query (stretch)
@@ -208,7 +209,7 @@ Tables: Better Auth tables (`user` gets a `timezone` IANA field, plus `isAnonymo
 - Unit tests for `expand.ts` (daily, weekly, every-N-hours, end dates, **DST transitions in America/Toronto**), `status.ts` (grace-window boundaries), `adherence.ts` (empty data), `supply.ts`, and `dispatch.ts` (no double sends).
 - An authorization test: user A can never read or change user B's data.
 - DB-backed tests run against the Neon `test` branch and truncate tables between runs. The setup must abort if `DATABASE_URL_TEST` is missing or equals `DATABASE_URL`.
-- One Playwright flow: sign in → add a medication → log a dose → see it on the medication detail page (V1); extend to Insights in V1.5.
+- One Playwright flow: sign in → add a medication → log a dose → see it on the medication detail page (V1), then in Insights and the doctor report (V1.5).
 
 ## iPhone note
 

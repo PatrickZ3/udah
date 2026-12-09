@@ -83,6 +83,12 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
         await expectAccessible(page, `Insights ${range} days`);
       }
 
+      for (const query of ["", "?range=90", "?from=2026-01-01&to=2025-12-01"]) {
+        await page.goto(`/report${query}`);
+        await expect(page.getByRole("heading", { level: 1, name: "Doctor report" })).toBeVisible();
+        await expectAccessible(page, `Doctor report ${query}`);
+      }
+
       await page.goto("/medications");
       await expect(page.getByRole("heading", { name: /^Scheduled · / })).toBeVisible();
       await expectAccessible(page, "My medications");
