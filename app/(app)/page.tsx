@@ -18,13 +18,14 @@ import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { addDays, buildDoseItems, isRecorded, isUntracked, nextDoseSlot, pickDateKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
 import { canLogAt } from "@/lib/schedule/status";
 import { supplyStatus } from "@/lib/supply";
+import { Loading } from "@/components/loading";
 
 export const metadata = { title: "Today · Udah?" };
 
 export default function TodayPage({ searchParams }: PageProps<"/">) {
   return (
     <>
-      <Suspense fallback={<p className="text-ink-muted">Loading today…</p>}>
+      <Suspense fallback={<Loading>Loading today…</Loading>}>
         <Today searchParams={searchParams} />
       </Suspense>
       {/* URL-driven modals: /?dose=<occurrenceId> (also the notification deep link), /?refill=<medId>, /?add=1.

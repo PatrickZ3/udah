@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DayStatusIcon } from "@/components/day-status";
 import type { DayState } from "@/lib/schedule/items";
 
@@ -18,6 +18,10 @@ export type StripDay = {
 };
 
 const SWIPE_PX = 50;
+const CELL = "h-[78px] w-full max-w-16 min-w-11 rounded-[16px]";
+// Which weekday the pill was last on. Module-level: a ?date= navigation can remount the strip
+// (Today's Suspense boundary streams it in again), so state alone would forget it.
+let lastSelected: number | null = null;
 
 /**
  * Sunday–Saturday on Today. Swipe (phone) or ←/→ (keyboard, while focus is in the strip) moves
@@ -27,12 +31,30 @@ export function WeekStrip({ days, prevHref, nextHref, children }: { days: StripD
   const router = useRouter();
   const start = useRef<{ x: number; y: number } | null>(null);
   const go = (href: string | null) => href && router.push(href, { scroll: false });
+  // The selected day's pill slides from the last selected weekday, like the range tabs. motion-safe: only.
+  const selected = days.findIndex((d) => d.selected);
+  const [pos, setPos] = useState(() => lastSelected ?? selected);
+  useEffect(() => {
+    lastSelected = selected;
+    const frame = requestAnimationFrame(() => setPos(selected));
+    return () => cancelAnimationFrame(frame);
+  }, [selected]);
 
   return (
     <div className="flex items-center gap-3">
+      <div className="relative flex-1">
+        {selected >= 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 flex w-[calc(100%/7)] justify-center motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+            style={{ transform: `translateX(${pos * 100}%)` }}
+          >
+            <span className={`${CELL} bg-primary`} />
+          </span>
+        )}
       <ul
         aria-label="This week"
-        className="grid flex-1 touch-pan-y grid-cols-7"
+        className="relative grid touch-pan-y grid-cols-7"
         onTouchStart={(e) => (start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
         onTouchEnd={(e) => {
           if (!start.current) return;
@@ -52,13 +74,15 @@ export function WeekStrip({ days, prevHref, nextHref, children }: { days: StripD
           </li>
         ))}
       </ul>
+      </div>
       {children}
     </div>
   );
 }
 
 function StripCell({ day: d }: { day: StripDay }) {
-  const tone = d.selected ? "bg-primary text-white" : d.href === null ? "text-ink-muted" : d.isToday ? "font-bold text-primary" : "text-ink";
+  // The selected day's green background is the sliding pill in WeekStrip, drawn behind this cell.
+  const tone = d.selected ? "text-white" : d.href === null ? "text-ink-muted" : d.isToday ? "font-bold text-primary" : "text-ink";
   const body = (
     <>
       <span className="text-sm">{d.weekday}</span>
@@ -70,7 +94,7 @@ function StripCell({ day: d }: { day: StripDay }) {
       <span className="sr-only">, {d.label}</span>
     </>
   );
-  const cell = `flex h-[78px] w-full max-w-16 min-w-11 flex-col items-center justify-center gap-1 rounded-[24px] ${tone}`;
+  const cell = `${CELL} flex flex-col items-center justify-center gap-1 px-1 motion-safe:transition-colors motion-safe:duration-300 ${tone}`;
   if (d.href === null) return <span className={cell}>{body}</span>;
   return (
     <Link

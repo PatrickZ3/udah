@@ -7,6 +7,7 @@ import { signOut } from "@/actions/auth";
 import { Cek } from "@/components/Cek";
 import { SidebarLogo } from "@/components/sidebar-logo";
 import { stopThisBrowser } from "@/lib/push-client";
+import { markNavSlide } from "@/lib/nav-slide";
 import { cn } from "@/lib/utils";
 
 // Three layouts from one list:
@@ -44,6 +45,10 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
     .join("")
     .slice(0, 2)
     .toUpperCase();
+  // History is part of Today (reached from its calendar button), so Today stays highlighted there.
+  const activeIndex = ITEMS.findIndex(({ href }) =>
+    href === "/" ? pathname === "/" || !!pathname?.startsWith("/history") : !!pathname?.startsWith(href),
+  );
   return (
     <nav
       aria-label="Main"
@@ -60,11 +65,19 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
         <p className="hidden px-2 pb-8 lg:block">
           <SidebarLogo />
         </p>
-        {ITEMS.map(({ href, label, short, Icon }) => {
-          // History is part of Today (reached from its calendar button), so Today stays highlighted there.
-          const isActive = href === "/" ? pathname === "/" || !!pathname?.startsWith("/history") : !!pathname?.startsWith(href);
+        {ITEMS.map(({ href, label, short, Icon }, index) => {
+          const isActive = index === activeIndex;
           return (
-            <Link key={href} href={href} aria-current={isActive ? "page" : undefined} className={cn(item, isActive && active)}>
+            <Link
+              key={href}
+              href={href}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(item, isActive && active)}
+              // A plain click only: a new-tab click must not leave a slide for the next page here.
+              onClick={(e) => {
+                if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) markNavSlide(activeIndex, index);
+              }}
+            >
               <Icon className="size-6" aria-hidden="true" />
               <span className="md:hidden">{short}</span>
               <span className={fullLabel}>{label}</span>

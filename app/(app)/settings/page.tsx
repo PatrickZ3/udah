@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/access";
 import { deviceLabel } from "@/lib/device-label";
 import { formatDay } from "@/lib/format";
 import { getSettings, listPushDevices } from "@/lib/queries";
+import { Loading } from "@/components/loading";
 
 export const metadata = { title: "Settings · Udah?" };
 
@@ -26,7 +27,7 @@ export default function SettingsPage() {
   return (
     <>
       <h1>Settings</h1>
-      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
+      <Suspense fallback={<Loading />}>
         <SettingsContent />
       </Suspense>
     </>

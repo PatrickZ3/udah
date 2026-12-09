@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { AppNav, AppNavView } from "@/components/app-nav";
 import { DemoBanner } from "@/components/demo-banner";
-import { Disclaimer } from "@/components/disclaimer";
 import { FeedbackProvider } from "@/components/feedback";
 import { TimezoneBanner } from "@/components/timezone-banner";
 import { getSession } from "@/lib/access";
@@ -16,9 +15,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}>
             <TimezoneCheck />
           </Suspense>
+          {/* app/(app)/template.tsx wraps each page and holds the disclaimer, so it slides with the page. */}
           {children}
-          {/* Desktop: centred at the bottom of the content area. */}
-          <Disclaimer className="lg:text-center" />
         </main>
         <Suspense fallback={<AppNavView pathname={null} />}>
           <NavWithUser />
