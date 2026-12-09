@@ -26,6 +26,26 @@ Build one version at a time. Each one must work end to end before the next start
 - **V2:** drug details from Health Canada DPD (+ auto-fill Add medication) → scan the DIN.
 - **V3 (stretch):** pharmacies near you.
 
+## Progress tracker
+
+Check this first when asked "what's next". Update it in the same commit as each finished step, and whenever a dashboard (Neon, Vercel, Upstash) changes, since the repo can't show those.
+
+**Code**
+
+- V1: [x] steps 1–12 · [ ] 13 "Try the demo" · [ ] full code review
+- V1.5: [ ] side-effect log · [ ] Insights · [ ] doctor report PDF
+- V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
+- V3: [ ] pharmacies near you
+
+**Outside the repo** (last checked 2026-12-08)
+
+- [x] Neon `main` (production) migrated through `0002_sound_enabled`. Every new migration must be applied to `main` before its code ships (`docs/deployment.md`); bump this line when it is.
+- [x] Vercel project live at https://udah-plum.vercel.app (production branch `main`). Production env vars set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `VAPID_*` (4), `REMINDER_TOKEN_SECRET`, `QSTASH_CURRENT/NEXT_SIGNING_KEY`.
+- [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
+- [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
+- [ ] Neon `main` password reset after it was pasted in chat (2026-12-08): not confirmed yet. Then update `DATABASE_URL` in Vercel + redeploy.
+- Step 13 will need: a migration on `main`, a daily Vercel Cron for demo cleanup (`vercel.json`).
+
 ## Current status
 
 - Neon project "Udah?" created: AWS US East, Postgres only. Neon's own Auth/Better Auth toggle, storage, functions, AI gateway and realtime are **off**. We use Better Auth as a library in the app, with its tables in this same database.
