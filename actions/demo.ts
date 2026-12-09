@@ -4,12 +4,13 @@ import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { deleteUserAccount } from "@/lib/account";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db/client";
 import * as s from "@/lib/db/schema";
 import { buildDemoHistory } from "@/lib/demo/history";
-import { claimDemoSlot, clientIp, hashIp } from "@/lib/demo/limits";
-import { demoEnv } from "@/lib/env";
+import { claimDemoSlot } from "@/lib/demo/limits";
+import { clientIp } from "@/lib/rate-limit";
 import { timeZoneSchema } from "@/lib/validation/timezone";
 
 export type DemoFormState = { error?: string };
@@ -24,7 +25,7 @@ export async function startDemo(_prev: DemoFormState, formData: FormData): Promi
   const timezone = tz.success ? tz.data : "America/Toronto";
 
   const h = await headers();
-  const limit = await claimDemoSlot(hashIp(clientIp(h), demoEnv().DEMO_IP_SECRET));
+  const limit = await claimDemoSlot(clientIp(h));
   if (limit === "ip") return { error: "Too many demos from this network. Try again in an hour." };
   if (limit === "global") return { error: "The demo is busy today. Try again tomorrow, or create an account." };
 
@@ -37,11 +38,19 @@ export async function startDemo(_prev: DemoFormState, formData: FormData): Promi
   }
 
   const history = buildDemoHistory(userId, timezone, Date.now());
-  await db.batch([
-    db.update(s.user).set({ timezone }).where(eq(s.user.id, userId)),
-    db.insert(s.medications).values(history.medications),
-    db.insert(s.schedules).values(history.schedules),
-    db.insert(s.doseEvents).values(history.doseEvents),
-  ]);
+  try {
+    await db.batch([
+      db.update(s.user).set({ timezone }).where(eq(s.user.id, userId)),
+      db.insert(s.medications).values(history.medications),
+      db.insert(s.schedules).values(history.schedules),
+      db.insert(s.doseEvents).values(history.doseEvents),
+    ]);
+  } catch (e) {
+    // Don't leave the visitor signed in to an empty demo they can't leave from the sign-in page.
+    console.error("demo seed failed:", e instanceof Error ? e.message : e);
+    await deleteUserAccount(userId);
+    await auth.api.signOut({ headers: h }).catch(() => undefined);
+    return { error: "Couldn't start the demo. Try again." };
+  }
   redirect("/");
 }

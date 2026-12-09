@@ -62,6 +62,7 @@ export function buildDemoHistory(userId: string, tz: string, nowMs: number, newI
         id: scheduleId,
         userId,
         medicationId,
+        timezone: tz,
         kind: sch.weekdays ? "weekdays" : "daily",
         timeOfDay: sch.time,
         weekdays: sch.weekdays ?? null,

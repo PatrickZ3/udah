@@ -21,6 +21,7 @@ const med = {
       endDate: null,
       effectiveFrom: new Date("2026-01-01T05:00:00Z"),
       effectiveTo: null,
+      timezone: "America/Toronto",
     },
   ],
 };

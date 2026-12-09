@@ -160,6 +160,9 @@ export const schedules = pgTable(
       .references(() => medications.id, { onDelete: "cascade" }),
     kind: recurrenceKind("kind").notNull(),
     timeOfDay: time("time_of_day").notNull(), // the dose time; for "interval", the anchor
+    // The IANA zone this version's wall-clock times are in. Stored per version, so changing
+    // the profile zone never moves past doses (it closes these rows and opens new ones).
+    timezone: text("timezone").notNull(),
     weekdays: integer("weekdays").array(), // "weekdays" only: 0 = Sunday … 6 = Saturday
     intervalHours: integer("interval_hours"), // "interval" only
     quantity: numeric("quantity", { precision: 6, scale: 2, mode: "number" }).notNull(),
@@ -285,16 +288,16 @@ export const schedulesRelations = relations(schedules, ({ one }) => ({
 }));
 
 /**
- * One row per "Try the demo" sign-up, for the rate limit (decision #11). ip_hash is an
- * HMAC of the IP with a server secret, never the raw IP. Rows older than 24 h are
- * deleted by the daily cleanup. No user_id: it must outlive the demo user.
+ * Rate-limit hits for the demo, sign-in and sign-up (decision #11, refined in S): one row per
+ * hit, keyed by scope + an HMAC of the IP or email, never the raw value. Rows older than 24 h
+ * (the longest window) are deleted by the daily cleanup. No user_id: hits aren't tied to users.
  */
-export const demoSignups = pgTable(
-  "demo_signups",
+export const rateEvents = pgTable(
+  "rate_events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    ipHash: text("ip_hash").notNull(),
+    key: text("key").notNull(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
-  (t) => [index("demo_signups_ip_hash_created_at_idx").on(t.ipHash, t.createdAt), index("demo_signups_created_at_idx").on(t.createdAt)],
+  (t) => [index("rate_events_key_created_at_idx").on(t.key, t.createdAt), index("rate_events_created_at_idx").on(t.createdAt)],
 );

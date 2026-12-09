@@ -29,6 +29,41 @@
       "when": 1796820049205,
       "tag": "0003_demo",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796823012112,
+      "tag": "0004_schedule_timezone",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796823012582,
+      "tag": "0005_schedule_timezone_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796823016664,
+      "tag": "0006_schedule_timezone_required",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796823193212,
+      "tag": "0007_rate_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796823198427,
+      "tag": "0008_drop_demo_signups",
+      "breakpoints": true
     }
   ]
 }

@@ -22,7 +22,6 @@ Nothing in this repo stores or changes Vercel's settings. Env vars live in three
 | `VAPID_SUBJECT` | `mailto:` address | same |
 | `REMINDER_TOKEN_SECRET` | its own value: `openssl rand -base64 32` | its **own** value |
 | `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | optional (no schedule targets Previews) | from the Upstash console → QStash → Signing Keys |
-| `DEMO_IP_SECRET` | its own value: `openssl rand -base64 32` | its **own** value |
 | `CRON_SECRET` | optional (Vercel Cron only calls Production) | its **own** value: `openssl rand -base64 32`. Vercel sends it to `/api/cron/demo-cleanup` |
 
 `QSTASH_TOKEN` is not needed on Vercel: the app never publishes to QStash, it only receives. The schedule is created in the Upstash console.

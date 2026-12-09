@@ -21,9 +21,10 @@ export type FormState = { error?: string; saved?: boolean };
 
 const firstIssue = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form and try again";
 
-function scheduleRows(userId: string, medicationId: string, s: ScheduleInput, effectiveFrom: Date) {
+function scheduleRows(userId: string, timezone: string, medicationId: string, s: ScheduleInput, effectiveFrom: Date) {
   return s.times.map((timeOfDay) => ({
     userId,
+    timezone,
     medicationId,
     kind: s.kind,
     timeOfDay,
@@ -78,7 +79,7 @@ export async function createMedication(_prev: FormState, formData: FormData): Pr
       supplyCount: supply?.data ?? null,
       supplyCountedAt: supply ? now : null,
     }),
-    db.insert(schedules).values(scheduleRows(user.id, id, schedule, effectiveFrom)),
+    db.insert(schedules).values(scheduleRows(user.id, user.timezone, id, schedule, effectiveFrom)),
   ]);
 
   revalidatePath("/", "layout");
@@ -120,14 +121,14 @@ export async function updateMedication(id: string, _prev: FormState, formData: F
     // The only version counts from the start date's midnight, like a new medication.
     const onlyVersion = med.schedules.length === current.length;
     const from = onlyVersion ? dateKeyStart(schedule.startDate, user.timezone) : current[0].effectiveFrom;
-    await db.batch([updateMed, db.delete(schedules).where(closeCurrent), db.insert(schedules).values(scheduleRows(user.id, med.id, schedule, from))]);
+    await db.batch([updateMed, db.delete(schedules).where(closeCurrent), db.insert(schedules).values(scheduleRows(user.id, user.timezone, med.id, schedule, from))]);
   } else {
     // Versioned edit (decision #2): close the current rows and insert new ones, so
     // past occurrences and their logged doses never move.
     await db.batch([
       updateMed,
       db.update(schedules).set({ effectiveTo: now }).where(closeCurrent),
-      db.insert(schedules).values(scheduleRows(user.id, med.id, schedule, now)),
+      db.insert(schedules).values(scheduleRows(user.id, user.timezone, med.id, schedule, now)),
     ]);
   }
 

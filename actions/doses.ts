@@ -34,7 +34,7 @@ function done() {
 /** One tap on Today: taken, now. Returns false for a stale tap (more than 1 h early). */
 export async function takeNow(occurrenceId: string): Promise<boolean> {
   const user = await requireUser();
-  const { schedule, scheduledFor } = await loadOccurrence(user.id, user.timezone, occurrenceId);
+  const { schedule, scheduledFor } = await loadOccurrence(user.id, occurrenceId);
   const now = new Date();
   if (!canLogAt(scheduledFor, now)) return false;
   await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt: now });
@@ -72,7 +72,7 @@ const moveStartSchema = z.enum(["yes", "no"]).default("no");
 
 export async function logDose(occurrenceId: string, _prev: DoseFormState, formData: FormData): Promise<DoseFormState> {
   const user = await requireUser();
-  const { schedule, scheduledFor, beforeStart, firstVersionIds } = await loadOccurrence(user.id, user.timezone, occurrenceId);
+  const { schedule, scheduledFor, beforeStart, firstVersionIds } = await loadOccurrence(user.id, occurrenceId);
   const now = new Date();
   if (!canLogAt(scheduledFor, now)) return { error: "You can log a dose from 1 hour before it's due." };
 
@@ -104,11 +104,12 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
   if (moveBack) {
     // The one in-place schedule edit (decision M): nothing can be recorded before the start, so
     // moving the first version's start back changes no history; earlier days just start counting.
-    const day = localDateKey(scheduledFor, user.timezone);
+    // In the first version's own zone: its start date and times are wall-clock there.
+    const day = localDateKey(scheduledFor, schedule.timezone);
     await db.batch([
       db
         .update(schedules)
-        .set({ startDate: day, effectiveFrom: dateKeyStart(day, user.timezone) })
+        .set({ startDate: day, effectiveFrom: dateKeyStart(day, schedule.timezone) })
         .where(and(eq(schedules.userId, user.id), inArray(schedules.id, firstVersionIds))),
       upsertEvent(row),
     ]);
@@ -125,7 +126,7 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
 export async function snoozeDose(occurrenceId: string, minutes: number): Promise<void> {
   const user = await requireUser();
   if (!SNOOZE_MINUTES.includes(minutes as (typeof SNOOZE_MINUTES)[number])) throw new Error("Invalid snooze");
-  const { schedule, scheduledFor } = await loadOccurrence(user.id, user.timezone, occurrenceId);
+  const { schedule, scheduledFor } = await loadOccurrence(user.id, occurrenceId);
   const snoozedUntil = new Date(Date.now() + minutes * 60_000);
   await db
     .insert(doseSnoozes)
@@ -137,7 +138,7 @@ export async function snoozeDose(occurrenceId: string, minutes: number): Promise
 /** Undo (toast) or "Remove this record": the dose goes back to unconfirmed / missed. */
 export async function clearDose(occurrenceId: string): Promise<void> {
   const user = await requireUser();
-  const { schedule, scheduledFor } = await loadOccurrence(user.id, user.timezone, occurrenceId);
+  const { schedule, scheduledFor } = await loadOccurrence(user.id, occurrenceId);
   await db
     .delete(doseEvents)
     .where(

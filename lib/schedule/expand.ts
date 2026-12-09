@@ -13,6 +13,7 @@ export type ScheduleRule = Pick<
   | "endDate"
   | "effectiveFrom"
   | "effectiveTo"
+  | "timezone"
 >;
 
 export type Occurrence = { scheduleId: string; scheduledFor: Date; quantity: number };
@@ -44,15 +45,12 @@ function hoursOnDay(rule: ScheduleRule, day: Date, anchorHour: number): number[]
 
 /**
  * Concrete dose times for one schedule version in [from, to), as UTC instants.
- * Times are local wall-clock in `timeZone`; TZDate moves a time in the spring-forward
+ * Times are local wall-clock in the version's own zone (not the profile's: a zone change
+ * must not move past doses, decision R); TZDate moves a time in the spring-forward
  * gap forward (02:30 → 03:30) and picks the first of a repeated fall-back time (H2).
  */
-export function expandSchedule(
-  rule: ScheduleRule,
-  from: Date,
-  to: Date,
-  timeZone: string,
-): Occurrence[] {
+export function expandSchedule(rule: ScheduleRule, from: Date, to: Date): Occurrence[] {
+  const timeZone = rule.timezone;
   const [hh, mm] = rule.timeOfDay.split(":").map(Number);
   const localFrom = new TZDate(from, timeZone);
   const localTo = new TZDate(to, timeZone);
@@ -82,14 +80,9 @@ export function expandSchedule(
   return out;
 }
 
-export function expandSchedules(
-  rules: ScheduleRule[],
-  from: Date,
-  to: Date,
-  timeZone: string,
-): Occurrence[] {
+export function expandSchedules(rules: ScheduleRule[], from: Date, to: Date): Occurrence[] {
   return rules
-    .flatMap((r) => expandSchedule(r, from, to, timeZone))
+    .flatMap((r) => expandSchedule(r, from, to))
     .sort((a, b) => a.scheduledFor.getTime() - b.scheduledFor.getTime());
 }
 
@@ -106,10 +99,10 @@ export function firstVersion<R extends Pick<ScheduleRule, "effectiveFrom">>(rule
  * Doses a first-version rule would have had before it started, in [from, min(to, start)).
  * The end date still applies. Only for logging days before the user started tracking.
  */
-export function expandBeforeStart(rule: ScheduleRule, from: Date, to: Date, timeZone: string): Occurrence[] {
+export function expandBeforeStart(rule: ScheduleRule, from: Date, to: Date): Occurrence[] {
   const end = new Date(Math.min(to.getTime(), rule.effectiveFrom.getTime()));
   if (from >= end) return [];
-  return expandSchedule({ ...rule, startDate: "0000-01-01", effectiveFrom: new Date(0) }, from, end, timeZone);
+  return expandSchedule({ ...rule, startDate: "0000-01-01", effectiveFrom: new Date(0) }, from, end);
 }
 
 export function occurrenceId(o: Pick<Occurrence, "scheduleId" | "scheduledFor">): string {
