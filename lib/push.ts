@@ -5,7 +5,15 @@ import { pushSubscriptions } from "@/lib/db/schema";
 import { pushEnv } from "@/lib/env";
 
 /** What the service worker (public/sw.js) shows. Generic text only: no drug names (core rule 7). */
-export type PushPayload = { title: string; body: string; url: string; tag?: string };
+export type PushPayload = {
+  title: string;
+  body: string;
+  url: string;
+  tag?: string;
+  /** Notification buttons; sw.js posts `action` + `token` to /api/doses/quick-log. */
+  actions?: { action: "take" | "snooze"; title: string }[];
+  token?: string;
+};
 type Subscription = { id: string; endpoint: string; p256dh: string; auth: string };
 
 /**

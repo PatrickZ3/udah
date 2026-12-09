@@ -40,7 +40,8 @@ Build one version at a time. Each one must work end to end before the next start
 - V1 feedback round done: Taken chime + check animation + Undo toast, sound switch on a minimal `/settings` (`user_settings.sound_enabled`, migration `0002`), dose and Add medication as URL-driven modals (`?dose=`, `?add=1`), `?next=` after sign-in. Decisions B (updated) and J.
 - V1 step 8b (day history) done, ahead of step 8: Today takes `?date=` with a week strip + calendar button, `/history?month=&day=` month calendar, pure `summariseDays`. Decision M.
 - V1 step 8 (PWA + push subscribe) done: plain `public/sw.js` (no Serwist, nothing cached), subscribe/remove Server Actions in `actions/push.ts`, `/reminders` (Turn on reminders, after the first medication), Today reminders card, Settings (timezone + mismatch banner, devices + "Send a test reminder", follow-up, quiet hours, missed-after), `lib/push.ts` (`sendPush`, lazy `pushEnv()`), `scripts/send-test-push.ts`. Decision N.
-- Next step: V1 step 9, reminder dispatch.
+- V1 step 9 (reminder dispatch) done: pure `lib/reminders/plan.ts` + `dispatch.ts` (claim `reminder_log`, then send), `/api/cron/reminders` (QStash signature), `/api/doses/quick-log` (HMAC token, `lib/reminders/token.ts`), notification buttons in `sw.js`, `scripts/dispatch-reminders.ts`. Decision O.
+- Next step: V1 step 10, delete my account.
 
 ## Stack
 
@@ -76,6 +77,7 @@ npm run brand:build    # regenerate public/brand/ icons (SVG + PNG) from compone
 npx drizzle-kit generate   # create a migration from lib/db/schema.ts
 npx drizzle-kit migrate    # apply migrations to DATABASE_URL
 npx tsx scripts/seed.ts    # synthetic demo patient + 30 days of history
+npx tsx scripts/dispatch-reminders.ts   # one reminder run against the dev DB (real pushes)
 ```
 
 Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse to run unless it's set and differs from `DATABASE_URL`), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` (`mailto:` address), `REMINDER_TOKEN_SECRET` (HMAC for notification quick-log), `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Never commit `.env*` files except `.env.example`. Which values go where (local / Vercel Preview / Production) and the safety rules: `docs/deployment.md`. On Vercel, `BETTER_AUTH_URL` is derived from Vercel's system vars (`lib/env.ts`).

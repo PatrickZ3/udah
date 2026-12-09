@@ -1,15 +1,15 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { db } from "@/lib/db/client";
-import { medications, schedules } from "@/lib/db/schema";
+import { doseEvents, medications, schedules } from "@/lib/db/schema";
 import { currentSchedules, getMedication, type Schedule } from "@/lib/queries";
-import { dateKeyStart } from "@/lib/schedule/expand";
+import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import {
   medicationFormValues,
   medicationInputSchema,
@@ -87,6 +87,14 @@ export async function createMedication(_prev: FormState, formData: FormData): Pr
   redirect(`/medications?med=${id}`); // opens its modal
 }
 
+/** Created today (user's zone) and no dose logged under it: nothing recorded depends on it yet. */
+async function isFreshVersion(current: Schedule[], timeZone: string, now: Date): Promise<boolean> {
+  const today = localDateKey(now, timeZone);
+  if (current.length === 0 || current.some((r) => localDateKey(r.createdAt, timeZone) !== today)) return false;
+  const logged = await db.$count(doseEvents, inArray(doseEvents.scheduleId, current.map((r) => r.id)));
+  return logged === 0;
+}
+
 export async function updateMedication(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
   const med = await getMedication(user.id, id); // throws NotFound for other users' rows
@@ -100,17 +108,25 @@ export async function updateMedication(id: string, _prev: FormState, formData: F
     .set(fields)
     .where(and(eq(medications.id, med.id), eq(medications.userId, user.id)));
 
-  if (sameSchedule(currentSchedules(med), schedule)) {
+  const current = currentSchedules(med);
+  const currentIds = current.map((r) => r.id);
+  const closeCurrent = and(eq(schedules.userId, user.id), inArray(schedules.id, currentIds));
+
+  if (sameSchedule(current, schedule)) {
     await updateMed;
+  } else if (await isFreshVersion(current, user.timezone, now)) {
+    // Decision P: a version made today with nothing logged is still a draft (e.g. a typo fixed
+    // a minute later), so it's replaced rather than leaving its earlier doses behind as missed.
+    // The only version counts from the start date's midnight, like a new medication.
+    const onlyVersion = med.schedules.length === current.length;
+    const from = onlyVersion ? dateKeyStart(schedule.startDate, user.timezone) : current[0].effectiveFrom;
+    await db.batch([updateMed, db.delete(schedules).where(closeCurrent), db.insert(schedules).values(scheduleRows(user.id, med.id, schedule, from))]);
   } else {
     // Versioned edit (decision #2): close the current rows and insert new ones, so
     // past occurrences and their logged doses never move.
     await db.batch([
       updateMed,
-      db
-        .update(schedules)
-        .set({ effectiveTo: now })
-        .where(and(eq(schedules.medicationId, med.id), eq(schedules.userId, user.id), isNull(schedules.effectiveTo))),
+      db.update(schedules).set({ effectiveTo: now }).where(closeCurrent),
       db.insert(schedules).values(scheduleRows(user.id, med.id, schedule, now)),
     ]);
   }

@@ -19,17 +19,38 @@ self.addEventListener("push", (event) => {
       icon: "/brand/app-icon-192.png",
       tag: data.tag, // a follow-up with the same tag replaces the first reminder…
       renotify: Boolean(data.tag), // …and still alerts, instead of swapping in silently
-      data: { url: data.url || "/" },
+      // "Taken" / "Took all N" and "Snooze 10 min". Safari on iOS doesn't show buttons; a tap still opens the app.
+      actions: Array.isArray(data.actions) ? data.actions : [],
+      data: { url: data.url || "/", token: data.token },
     }),
   );
 });
 
+// A button posts the notification's signed token (decision #8). If that fails (expired
+// token, offline), open the app instead so the dose can still be logged there.
+async function quickLog(action, token) {
+  if (!token) return false;
+  try {
+    const res = await fetch("/api/doses/quick-log", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, token }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url || "/", self.location.origin);
+  const { url: path, token } = event.notification.data || {};
+  const url = new URL(path || "/", self.location.origin);
   if (url.origin !== self.location.origin) return; // only ever open our own pages
+  const action = event.action; // "" when the body was tapped
   event.waitUntil(
     (async () => {
+      if ((action === "take" || action === "snooze") && (await quickLog(action, token))) return;
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const open = windows.find((w) => new URL(w.url).origin === url.origin);
       if (open) {

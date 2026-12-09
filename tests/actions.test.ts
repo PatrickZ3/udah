@@ -62,6 +62,7 @@ async function userWithSchedule(id: string) {
       quantity: 1,
       startDate: "2026-01-01",
       effectiveFrom: new Date("2026-01-01T05:00:00Z"),
+      createdAt: new Date("2026-01-01T05:00:00Z"), // an old version, so edits version it
     }),
   ]);
   return { medicationId, scheduleId };
@@ -228,6 +229,26 @@ describe("medication actions", () => {
     const rows = await db.select().from(s.schedules).where(eq(s.schedules.medicationId, medicationId));
     expect(rows).toHaveLength(2);
     expect(rows.filter((r) => r.effectiveTo === null).map((r) => r.timeOfDay)).toEqual(["09:00:00"]);
+  });
+
+  it("editing a version made today with nothing logged replaces it (decision P)", async () => {
+    const { medicationId, scheduleId } = await userWithSchedule("a");
+    await db.update(s.schedules).set({ createdAt: new Date() }).where(eq(s.schedules.id, scheduleId));
+    as("a");
+    await expect(updateMedication(medicationId, {}, medForm("20:00"))).rejects.toThrow("REDIRECT");
+    const rows = await db.select().from(s.schedules).where(eq(s.schedules.medicationId, medicationId));
+    expect(rows.map((r) => [r.timeOfDay, r.effectiveTo])).toEqual([["20:00:00", null]]);
+    expect(rows[0].effectiveFrom).toEqual(new Date("2026-01-01T05:00:00Z")); // start date's midnight
+  });
+
+  it("…but versions it once a dose was logged under it", async () => {
+    const { medicationId, scheduleId } = await userWithSchedule("a");
+    await db.update(s.schedules).set({ createdAt: new Date() }).where(eq(s.schedules.id, scheduleId));
+    await db.insert(s.doseEvents).values({ userId: "a", scheduleId, scheduledFor: yesterday8am(), status: "taken", takenAt: yesterday8am() });
+    as("a");
+    await expect(updateMedication(medicationId, {}, medForm("20:00"))).rejects.toThrow("REDIRECT");
+    expect(await db.$count(s.schedules, eq(s.schedules.medicationId, medicationId))).toBe(2);
+    expect(await db.$count(s.doseEvents)).toBe(1);
   });
 
   it("A cannot edit B's medication", async () => {

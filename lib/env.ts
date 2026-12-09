@@ -82,3 +82,19 @@ export function pushEnv(): PushEnv {
   if (!result.ok) throw new Error(result.message);
   return result.value;
 }
+
+// Like pushEnv: checked when used, so the app runs without reminders configured.
+function lazyEnv<T extends z.ZodType>(schema: T, what: string): z.infer<T> {
+  const result = schema.safeParse(process.env);
+  if (result.success) return result.data;
+  const missing = [...new Set(result.error.issues.map((i) => i.path.join(".")))].join(", ");
+  throw new Error(`Invalid or missing ${what} env vars: ${missing}. ${whereToFix(process.env)}`);
+}
+
+/** HMAC key for notification quick-log tokens; its own secret so it rotates alone (decision D). */
+export const reminderEnv = () =>
+  lazyEnv(z.object({ REMINDER_TOKEN_SECRET: z.string().min(32, "use `openssl rand -base64 32`") }), "reminder");
+
+/** QStash signing keys: the cron route only runs requests QStash signed. */
+export const qstashEnv = () =>
+  lazyEnv(z.object({ QSTASH_CURRENT_SIGNING_KEY: z.string().min(1), QSTASH_NEXT_SIGNING_KEY: z.string().min(1) }), "QStash");
