@@ -17,6 +17,6 @@ Each step is one session and should work end to end before the next starts. Deci
 | 10 | **Delete my account** | Cascade delete with typed confirmation (#17); delete logic in `lib/` so the demo cleanup can reuse it. **Done** (`lib/account.ts`) | — | — |
 | 11 | **Accessibility + e2e** | Touch targets, contrast, labels, keyboard pass; Playwright: sign in → add medication → log dose → see it on medication detail (E). **Done** (`e2e/flow.spec.ts`, `e2e/a11y.spec.ts`) | `@playwright/test`, `@axe-core/playwright` | `npx playwright install` |
 | 12 | **Deploy** | Vercel project, env vars, migrate Neon `main`, QStash schedule every 5 min → prod URL. **Done** (https://udah-plum.vercel.app) | — | Vercel + QStash dashboards |
-| 13 | **Demo flow** | `anonymous` plugin, `demo_signups` + rate limits, seeding per visitor, Vercel daily cron for cleanup (#10–12) | — | migrate |
+| 13 | **Demo flow** | `anonymous` plugin, `demo_signups` + rate limits, seeding per visitor, Vercel daily cron for cleanup (#10–12). **Done** (`actions/demo.ts`, `/api/cron/demo-cleanup`, decision Q) | — | migrate (`0003_demo`) |
 
 **Migration safety:** before any migration, confirm it targets `DATABASE_URL` (the dev branch) or `DATABASE_URL_TEST`, never production. Production (`main`) is migrated only in step 12.

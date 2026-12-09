@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { DemoForm } from "@/components/auth/demo-form";
 import { SignInForm } from "@/components/auth/sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in · Udah?" };
@@ -11,6 +12,7 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
       <Suspense fallback={<SignInForm />}>
         <SignInWithNext searchParams={searchParams} />
       </Suspense>
+      <DemoForm />
     </section>
   );
 }

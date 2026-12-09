@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { anonymous } from "better-auth/plugins";
 import { db } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
@@ -22,6 +23,8 @@ function assertTimeZone(tz: unknown) {
 
 const env = serverEnv();
 
+export const DEMO_TTL_MS = 24 * 60 * 60 * 1000;
+
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
@@ -37,12 +40,18 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       timezone: { type: "string", required: true, input: true },
+      demoExpiresAt: { type: "date", required: false, input: false },
     },
   },
   databaseHooks: {
     user: {
       create: {
-        before: async (u) => assertTimeZone(u.timezone),
+        before: async (u) => {
+          // Demo users come from the anonymous plugin, which knows nothing about our fields:
+          // startDemo sets the browser's zone straight after, and the cleanup uses the expiry.
+          if (u.isAnonymous) return { data: { timezone: "America/Toronto", demoExpiresAt: new Date(Date.now() + DEMO_TTL_MS) } };
+          assertTimeZone(u.timezone);
+        },
         // Every user has exactly one settings row; its column defaults are the app defaults.
         after: async (u) => {
           await db.insert(schema.userSettings).values({ userId: u.id }).onConflictDoNothing();
@@ -51,8 +60,14 @@ export const auth = betterAuth({
       update: { before: async (u) => assertTimeZone(u.timezone) },
     },
   },
-  // Must stay last: lets Server Actions set the session cookie via next/headers.
-  plugins: [nextCookies()],
+  // Demo sign-up only through the startDemo action, which applies the rate limit
+  // (decision #11): these routes 404 over HTTP but stay callable as auth.api.*.
+  disabledPaths: ["/sign-in/anonymous", "/delete-anonymous-user"],
+  plugins: [
+    anonymous({ generateName: () => "Sam (demo)", emailDomainName: "demo.udah.invalid" }),
+    // Must stay last: lets Server Actions set the session cookie via next/headers.
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

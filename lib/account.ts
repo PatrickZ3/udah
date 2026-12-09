@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { user } from "@/lib/db/schema";
 
@@ -10,4 +10,13 @@ import { user } from "@/lib/db/schema";
  */
 export async function deleteUserAccount(userId: string): Promise<void> {
   await db.delete(user).where(eq(user.id, userId));
+}
+
+/** Daily cleanup (decision #10): expired demo users, each with everything they own, in one statement. */
+export async function deleteExpiredDemoUsers(now = new Date()): Promise<number> {
+  const deleted = await db
+    .delete(user)
+    .where(and(eq(user.isAnonymous, true), lt(user.demoExpiresAt, now)))
+    .returning({ id: user.id });
+  return deleted.length;
 }

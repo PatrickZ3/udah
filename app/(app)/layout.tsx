@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppNav, AppNavView } from "@/components/app-nav";
+import { DemoBanner } from "@/components/demo-banner";
 import { Disclaimer } from "@/components/disclaimer";
 import { FeedbackProvider } from "@/components/feedback";
 import { TimezoneBanner } from "@/components/timezone-banner";
@@ -33,7 +34,14 @@ async function NavWithUser() {
   return <AppNav userName={session?.user.name} />;
 }
 
+/** Session-dependent banners: demo notice, time-zone mismatch. */
 async function TimezoneCheck() {
   const session = await getSession();
-  return session ? <TimezoneBanner timezone={session.user.timezone} /> : null;
+  if (!session) return null;
+  return (
+    <>
+      {session.user.isAnonymous && <DemoBanner />}
+      <TimezoneBanner timezone={session.user.timezone} />
+    </>
+  );
 }
