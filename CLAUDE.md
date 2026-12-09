@@ -33,7 +33,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 **Code**
 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
-- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights · [ ] doctor report PDF
+- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [ ] doctor report PDF
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
