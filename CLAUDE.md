@@ -32,14 +32,14 @@ Check this first when asked "what's next". Update it in the same commit as each 
 
 **Code**
 
-- V1: [x] steps 1–13 · [x] full code review (merge `v1-review` after the prod migration)
+- V1: [x] steps 1–13 · [x] full code review (PR #13)
 - V1.5: [ ] side-effect log · [ ] Insights · [ ] doctor report PDF
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
 **Outside the repo** (last checked 2026-12-09)
 
-- [x] Neon `main` (production) migrated through `0003_demo` (2026-12-09). [ ] `0004`–`0008` (V1 review: schedule time zones, `rate_events`) before the review branch merges. Every new migration must be applied to `main` before its code ships (`docs/deployment.md`); bump this line when it is.
+- [x] Neon `main` (production) migrated through `0008_drop_demo_signups` (2026-12-09). Every new migration must be applied to `main` before its code ships (`docs/deployment.md`); bump this line when it is.
 - [x] Vercel project live at https://udah-plum.vercel.app (production branch `main`). Production env vars set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `VAPID_*` (4), `REMINDER_TOKEN_SECRET`, `QSTASH_CURRENT/NEXT_SIGNING_KEY`.
 - [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
@@ -65,8 +65,8 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1 step 11 (accessibility + e2e) done: `e2e/flow.spec.ts` (fresh account → add medication → Mark taken → Recent log, then deletes the account), `e2e/a11y.spec.ts` (axe WCAG 2.2 A/AA + 44 px targets on every screen and modal at 390 / 1440 px, keyboard focus + modal Esc). Fixes: "Mark taken" and week-strip names start with their visible text (WCAG 2.5.3), Refill and time-zone Edit targets 44 px wide.
 - V1 step 12 (deploy) done: production at https://udah-plum.vercel.app (Vercel, branch `main`), Neon `main` migrated, QStash schedule every 5 min → `/api/cron/reminders`. Smoke test passed incl. a real scheduled reminder. Env vars + prod migration command: `docs/deployment.md`.
 - V1 step 13 ("Try the demo") code done: Better Auth `anonymous` plugin (HTTP routes disabled; only `actions/demo.ts` `startDemo`), migration `0003_demo` (`user.is_anonymous`, `user.demo_expires_at`, `demo_signups`), `lib/demo/limits.ts` (5/IP/hour, 100/day, HMAC'd IP), `lib/demo/history.ts` (shared with `scripts/seed.ts`), daily Vercel Cron → `/api/cron/demo-cleanup` (`CRON_SECRET`), demo banner on every app screen, `e2e/demo.spec.ts`. Decision Q.
-- V1 full code review (`v1-review`): fixed time zone changes breaking past history (decision R, migrations `0004`–`0006`), sign-in/sign-up rate limits (decision S, `rate_events`, migrations `0007`–`0008`), demo seed failure cleanup, dead code removed.
-- Next step: migrate Neon `main` through `0008`, merge `v1-review`, then V1.5 (side-effect log).
+- V1 full code review done (PR #13): fixed time zone changes breaking past history (decision R, migrations `0004`–`0006`), sign-in/sign-up rate limits (decision S, `rate_events`, migrations `0007`–`0008`), demo seed failure cleanup, dead code removed.
+- Next step: V1.5, side-effect log.
 
 ## Stack
 
