@@ -33,13 +33,13 @@ Check this first when asked "what's next". Update it in the same commit as each 
 **Code**
 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
-- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR pending) · [ ] Insights · [ ] doctor report PDF
+- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [ ] Insights · [ ] doctor report PDF
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
 **Outside the repo** (last checked 2026-12-09)
 
-- [x] Neon `main` (production) migrated through `0011_side_effects_backfill` (2026-12-09). [ ] `0012_side_effects_final_copy` + `0013_drop_old_side_effect_cols` (dev + test done) go to `main` **after** that PR deploys (drops run after their code; `docs/deployment.md`). Every new migration that adds something must be applied to `main` before its code ships, and one that drops something after (`docs/deployment.md`); bump this line when it is.
+- [x] Neon `main` (production) migrated through `0013_drop_old_side_effect_cols` (2026-12-09). Every new migration that adds something must be applied to `main` before its code ships, and one that drops something after (`docs/deployment.md`); bump this line when it is.
 - [x] Vercel project live at https://udah-plum.vercel.app (production branch `main`). Production env vars set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `VAPID_*` (4), `REMINDER_TOKEN_SECRET`, `QSTASH_CURRENT/NEXT_SIGNING_KEY`.
 - [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
