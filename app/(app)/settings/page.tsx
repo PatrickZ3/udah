@@ -3,6 +3,7 @@ import { DeleteAccountForm } from "@/components/settings/delete-account-form";
 import { DeviceList } from "@/components/settings/device-list";
 import { ReminderSettingsForm } from "@/components/settings/reminder-settings-form";
 import { TimezoneSetting } from "@/components/settings/timezone-setting";
+import { SignOutButton } from "@/components/sign-out-button";
 import { SoundToggle } from "@/components/sound-toggle";
 import { requireUser } from "@/lib/access";
 import { deviceLabel } from "@/lib/device-label";
@@ -40,14 +41,21 @@ async function SettingsContent() {
 
   return (
     <div className="flex flex-col gap-[18px] md:max-w-2xl">
-      <section aria-label="Profile" className={`${card} flex items-center gap-4 p-5`}>
-        <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-tint text-lg font-bold text-primary">
-          {initials(user.name)}
-        </span>
-        <div className="flex flex-1 flex-col gap-1">
-          <p className="text-lg font-bold">{user.name}</p>
-          <TimezoneSetting timezone={user.timezone} />
+      <section aria-label="Profile" className={card}>
+        <div className="flex items-center gap-4 p-5">
+          <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-tint text-lg font-bold text-primary">
+            {initials(user.name)}
+          </span>
+          <div className="flex flex-1 flex-col gap-1">
+            <p className="text-lg font-bold">{user.name}</p>
+            <TimezoneSetting timezone={user.timezone} />
+          </div>
         </div>
+        {/* Phone only, with the name like the desktop sidebar: the bottom bar has no room for it. */}
+        <SignOutButton
+          formClassName="border-t border-border md:hidden"
+          className="flex min-h-14 w-full items-center gap-3 rounded-b-card px-5 text-lg text-ink hover:bg-surface-muted focus-visible:outline-3 focus-visible:outline-ring"
+        />
       </section>
 
       <h2 className={sectionLabel}>Reminders</h2>

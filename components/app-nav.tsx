@@ -1,17 +1,16 @@
 "use client";
 
-import { ChartColumn, Clock, FileText, LogOut, Pill, Settings } from "lucide-react";
+import { ChartColumn, Clock, FileText, Pill, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut } from "@/actions/auth";
 import { Cek } from "@/components/Cek";
 import { SidebarLogo } from "@/components/sidebar-logo";
-import { stopThisBrowser } from "@/lib/push-client";
+import { SignOutButton } from "@/components/sign-out-button";
 import { markNavSlide } from "@/lib/nav-slide";
 import { cn } from "@/lib/utils";
 
 // Three layouts from one list:
-// - phone (base): fixed bottom bar, icon over a short label
+// - phone (base): fixed bottom bar, icon over a short label (Sign out lives in Settings there, so five fit)
 // - tablet (md, 768–1023px): icon rail; labels are visually hidden but still read aloud
 // - desktop (lg, ≥1024px): full sidebar with labels
 type NavItem = { href: string; label: string; short: string; Icon: typeof Clock };
@@ -25,7 +24,7 @@ const ITEMS: NavItem[] = [
 ];
 
 const item =
-  "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-control px-1 text-sm text-ink-muted hover:text-ink " +
+  "flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-control px-1 text-sm text-ink-muted hover:text-ink " +
   "md:size-12 md:min-h-12 md:flex-none md:gap-0 md:px-0 " +
   "lg:h-12 lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-lg lg:text-ink " +
   "focus-visible:outline-3 focus-visible:outline-ring";
@@ -95,12 +94,11 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
             </p>
           )}
         </div>
-        <form action={async () => signOut(await stopThisBrowser())} className="flex flex-1 md:mt-auto md:flex-none lg:mt-0 lg:w-full">
-          <button type="submit" className={cn(item, "w-full")}>
-            <LogOut className="size-6" aria-hidden="true" />
-            <span className="md:sr-only lg:not-sr-only">Sign out</span>
-          </button>
-        </form>
+        <SignOutButton
+          formClassName="hidden md:mt-auto md:flex lg:mt-0 lg:w-full"
+          className={cn(item, "w-full whitespace-nowrap")}
+          labelClassName="md:sr-only lg:not-sr-only"
+        />
       </div>
     </nav>
   );

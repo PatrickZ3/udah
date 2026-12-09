@@ -71,6 +71,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1.5 Insights done: `/insights?range=14|30|90|all`, pure `lib/adherence.ts` (missed doses count against "recorded doses taken"), div bars sized to the span (day / week / month) that slide in on a range switch, by medication + time-of-day sentence, skip reasons, side-effect counts. No Recharts. Decision V.
 - V1.5 doctor report done: `/report?range=30|90` or `?from=&to=`, preview card + Include toggles (`?effects=0`, `?notes=0`), `GET /api/report/pdf` (`@react-pdf/renderer`, download only, `no-store`), Print via `print:hidden`, pure `lib/report.ts` + `lib/report-load.ts`, "Doctor report" in the nav, flow e2e downloads the PDF. Decision W.
 - Slide animations done: the Insights range slides in from the tab's side (`components/range-slide.tsx`, replacing the fade + growing bars), the range / report-period pill and Today's week-strip day slide, the report slides on a tab change, and a main-nav click slides the new page in once its content has loaded (`lib/nav-slide.ts` + `app/(app)/template.tsx`, which now holds the disclaimer; page fallbacks use `components/loading.tsx`). All `motion-safe:` only; `e2e/slide.spec.ts` checks them with motion allowed. Decision V updated.
+- Phone nav: five pages fit on one line; Sign out moved to the Settings profile card on phones (sidebar keeps it from md up, `components/sign-out-button.tsx`).
 - Next step: V2, drug details from Health Canada DPD (+ auto-fill Add medication).
 
 ## Stack
