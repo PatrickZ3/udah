@@ -29,6 +29,8 @@ vi.mock("web-push", () => {
     },
   };
 });
+const signOut = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("@/lib/auth", () => ({ auth: { api: { signOut } } }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "test-agent" }) }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -40,7 +42,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { takeNow, logDose, snoozeDose, clearDose } = await import("@/actions/doses");
-const { setSoundEnabled, saveReminderSettings, setTimezone } = await import("@/actions/settings");
+const { setSoundEnabled, saveReminderSettings, setTimezone, deleteAccount } = await import("@/actions/settings");
 const { savePushSubscription, removePushDevice, sendTestReminder } = await import("@/actions/push");
 const { createMedication, updateMedication } = await import("@/actions/medications");
 
@@ -380,5 +382,37 @@ describe("settings", () => {
     expect(await setTimezone("Asia/Jakarta")).toBe(true);
     const users = await db.select({ id: s.user.id, tz: s.user.timezone }).from(s.user);
     expect(Object.fromEntries(users.map((u) => [u.id, u.tz]))).toEqual({ a: "Asia/Jakarta", b: "America/Toronto" });
+  });
+});
+
+describe("delete my account", () => {
+  async function userWithEverything(id: string) {
+    const { scheduleId } = await userWithSchedule(id);
+    const scheduledFor = yesterday8am();
+    await db.batch([
+      db.insert(s.doseEvents).values({ userId: id, scheduleId, scheduledFor, status: "taken", takenAt: scheduledFor }),
+      db.insert(s.doseSnoozes).values({ userId: id, scheduleId, scheduledFor, snoozedUntil: scheduledFor }),
+      db.insert(s.reminderLog).values({ userId: id, scheduleId, scheduledFor, kind: "due" }),
+      db.insert(s.pushSubscriptions).values({ userId: id, endpoint: `https://push.test/${id}`, p256dh: "k", auth: "a" }),
+    ]);
+  }
+
+  const tables = [s.userSettings, s.medications, s.schedules, s.doseEvents, s.doseSnoozes, s.reminderLog, s.pushSubscriptions];
+  const ownerIds = async () => [
+    (await db.select({ id: s.user.id }).from(s.user)).map((r) => r.id).sort(),
+    ...(await Promise.all(tables.map(async (t) => (await db.select({ id: t.userId }).from(t)).map((r) => r.id).sort()))),
+  ];
+
+  it("needs the typed word, then removes every row of A and none of B", async () => {
+    await userWithEverything("a");
+    await userWithEverything("b");
+    as("a");
+
+    expect((await deleteAccount({}, form({ confirm: "yes" }))).error).toBeTruthy();
+    expect(await ownerIds()).toEqual(Array(tables.length + 1).fill(["a", "b"]));
+
+    await expect(deleteAccount({}, form({ confirm: " Delete " }))).rejects.toThrow("REDIRECT /sign-in?deleted=1");
+    expect(await ownerIds()).toEqual(Array(tables.length + 1).fill(["b"]));
+    expect(signOut).toHaveBeenCalledOnce();
   });
 });

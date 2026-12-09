@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { DeleteAccountForm } from "@/components/settings/delete-account-form";
 import { DeviceList } from "@/components/settings/device-list";
 import { ReminderSettingsForm } from "@/components/settings/reminder-settings-form";
 import { TimezoneSetting } from "@/components/settings/timezone-setting";
@@ -20,7 +21,7 @@ const initials = (name: string) =>
     .map((w) => w.match(/\p{L}/u)?.[0]?.toUpperCase() ?? "") // "Sam (demo)" → "SD", not "S("
     .join("");
 
-// shortcut: "My data" (download / delete my account) arrives with step 10.
+// shortcut: no data export yet; JSON export arrives in V1.5 next to the doctor report (decision #17).
 export default function SettingsPage() {
   return (
     <>
@@ -63,6 +64,9 @@ async function SettingsContent() {
 
       <h2 className={sectionLabel}>Sound</h2>
       <SoundToggle enabled={settings.soundEnabled} />
+
+      <h2 className={sectionLabel}>My data</h2>
+      <DeleteAccountForm />
     </div>
   );
 }

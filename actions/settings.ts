@@ -2,11 +2,15 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/access";
+import { deleteUserAccount } from "@/lib/account";
+import { auth } from "@/lib/auth";
 import { db } from "@/lib/db/client";
 import { user as userTable, userSettings } from "@/lib/db/schema";
-import { reminderSettingsSchema } from "@/lib/validation/settings";
+import { DELETE_CONFIRMATION, reminderSettingsSchema } from "@/lib/validation/settings";
 import { timeZoneSchema } from "@/lib/validation/timezone";
 
 export type SettingsFormState = { error?: string; saved?: boolean };
@@ -38,4 +42,15 @@ export async function setTimezone(timezone: string): Promise<boolean> {
   await db.update(userTable).set({ timezone: parsed.data }).where(eq(userTable.id, user.id));
   revalidatePath("/", "layout");
   return true;
+}
+
+export async function deleteAccount(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
+  const user = await requireUser();
+  const confirmed = z.literal(DELETE_CONFIRMATION).safeParse(String(formData.get("confirm") ?? "").trim().toLowerCase());
+  if (!confirmed.success) return { error: `Type "${DELETE_CONFIRMATION}" to confirm` };
+
+  // Delete first: the cascade already removes the sessions, so sign-out only clears the cookie.
+  await deleteUserAccount(user.id);
+  await auth.api.signOut({ headers: await headers() }).catch(() => undefined);
+  redirect("/sign-in?deleted=1");
 }
