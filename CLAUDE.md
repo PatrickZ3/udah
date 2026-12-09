@@ -32,7 +32,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 
 **Code**
 
-- V1: [x] steps 1–12 · [ ] 13 "Try the demo" · [ ] full code review
+- V1: [x] steps 1–12 · [~] 13 "Try the demo" (code done on `v1-step13-demo`; ships once `0003_demo` + 2 env vars are on production) · [ ] full code review
 - V1.5: [ ] side-effect log · [ ] Insights · [ ] doctor report PDF
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
@@ -44,7 +44,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
 - [x] Neon `main` password reset after it was pasted in chat (2026-12-08); Vercel `DATABASE_URL` updated.
-- Step 13 will need: a migration on `main`, a daily Vercel Cron for demo cleanup (`vercel.json`).
+- [ ] Step 13 before merging to `main`: migrate Neon `main` through `0003_demo`; add Production env vars `DEMO_IP_SECRET` + `CRON_SECRET`. After deploy: Vercel → Cron Jobs shows `/api/cron/demo-cleanup`.
 
 ## Current status
 
@@ -64,7 +64,8 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1 step 10 (delete my account) done: `lib/account.ts` `deleteUserAccount()` (one cascade delete from `user`, reused by the step 13 demo cleanup), `deleteAccount` action (typed "delete", then sign-out, then `/sign-in?deleted=1`), "My data" section in Settings. No migration: every table already cascades.
 - V1 step 11 (accessibility + e2e) done: `e2e/flow.spec.ts` (fresh account → add medication → Mark taken → Recent log, then deletes the account), `e2e/a11y.spec.ts` (axe WCAG 2.2 A/AA + 44 px targets on every screen and modal at 390 / 1440 px, keyboard focus + modal Esc). Fixes: "Mark taken" and week-strip names start with their visible text (WCAG 2.5.3), Refill and time-zone Edit targets 44 px wide.
 - V1 step 12 (deploy) done: production at https://udah-plum.vercel.app (Vercel, branch `main`), Neon `main` migrated, QStash schedule every 5 min → `/api/cron/reminders`. Smoke test passed incl. a real scheduled reminder. Env vars + prod migration command: `docs/deployment.md`.
-- Next step: V1 step 13, "Try the demo" flow.
+- V1 step 13 ("Try the demo") code done: Better Auth `anonymous` plugin (HTTP routes disabled; only `actions/demo.ts` `startDemo`), migration `0003_demo` (`user.is_anonymous`, `user.demo_expires_at`, `demo_signups`), `lib/demo/limits.ts` (5/IP/hour, 100/day, HMAC'd IP), `lib/demo/history.ts` (shared with `scripts/seed.ts`), daily Vercel Cron → `/api/cron/demo-cleanup` (`CRON_SECRET`), demo banner on every app screen, `e2e/demo.spec.ts`. Decision Q.
+- Next step: ship step 13 (production migration + env vars), then the full V1 code review.
 
 ## Stack
 
@@ -95,7 +96,7 @@ npm run dev            # local dev
 npm run build          # production build
 npm run lint
 npm run test           # vitest
-npm run test:e2e       # playwright: layout, a11y (axe) and the V1 flow (needs `next start -p 3123` + seeded dev DB)
+npm run test:e2e       # playwright: layout, a11y (axe), the V1 flow and the demo (needs `next start -p 3123` + seeded dev DB)
 npm run brand:build    # regenerate public/brand/ icons (SVG + PNG) from components/Cek.tsx
 npx drizzle-kit generate   # create a migration from lib/db/schema.ts
 npx drizzle-kit migrate    # apply migrations to DATABASE_URL
@@ -103,7 +104,7 @@ npx tsx scripts/seed.ts    # synthetic demo patient + 30 days of history
 npx tsx scripts/dispatch-reminders.ts   # one reminder run against the dev DB (real pushes)
 ```
 
-Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse to run unless it's set and differs from `DATABASE_URL`), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` (`mailto:` address), `REMINDER_TOKEN_SECRET` (HMAC for notification quick-log), `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Never commit `.env*` files except `.env.example`. Which values go where (local / Vercel Preview / Production) and the safety rules: `docs/deployment.md`. On Vercel, `BETTER_AUTH_URL` is derived from Vercel's system vars (`lib/env.ts`).
+Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse to run unless it's set and differs from `DATABASE_URL`), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` (`mailto:` address), `REMINDER_TOKEN_SECRET` (HMAC for notification quick-log), `DEMO_IP_SECRET` (HMAC for the demo rate limit), `CRON_SECRET` (Vercel Cron → demo cleanup), `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Never commit `.env*` files except `.env.example`. Which values go where (local / Vercel Preview / Production) and the safety rules: `docs/deployment.md`. On Vercel, `BETTER_AUTH_URL` is derived from Vercel's system vars (`lib/env.ts`).
 
 ## Folder layout
 
@@ -121,6 +122,7 @@ components/query-modals.tsx    every URL-driven modal; stacking order dose > edi
 app/(app)/settings             reminders, devices, follow-up timing, quiet hours, missed-after, export / delete my data
 app/api/auth/[...all]          Better Auth
 app/api/cron/reminders         QStash target (verify signature)
+app/api/cron/demo-cleanup      Vercel daily cron (CRON_SECRET): expired demo users + old demo_signups
 app/api/doses/quick-log        notification Taken / Snooze (a tap opens /?dose=<occurrenceId>, the dose modal)
 app/api/report/pdf             PDF download
 public/sw.js, app/manifest.ts  PWA (service worker: push + notification click only)

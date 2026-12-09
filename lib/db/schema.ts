@@ -31,6 +31,10 @@ export const user = pgTable("user", {
   image: text("image"),
   // IANA zone; all schedule maths happens in this zone (decision #3).
   timezone: text("timezone").notNull(),
+  // "Try the demo" users (Better Auth anonymous plugin); deleted with all their data
+  // by the daily cleanup once demo_expires_at has passed (decision #10).
+  isAnonymous: boolean("is_anonymous").notNull().default(false),
+  demoExpiresAt: timestamptz("demo_expires_at"),
   createdAt: timestamptz("created_at").notNull().defaultNow(),
   updatedAt: timestamptz("updated_at")
     .notNull()
@@ -279,3 +283,18 @@ export const medicationsRelations = relations(medications, ({ many }) => ({ sche
 export const schedulesRelations = relations(schedules, ({ one }) => ({
   medication: one(medications, { fields: [schedules.medicationId], references: [medications.id] }),
 }));
+
+/**
+ * One row per "Try the demo" sign-up, for the rate limit (decision #11). ip_hash is an
+ * HMAC of the IP with a server secret, never the raw IP. Rows older than 24 h are
+ * deleted by the daily cleanup. No user_id: it must outlive the demo user.
+ */
+export const demoSignups = pgTable(
+  "demo_signups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ipHash: text("ip_hash").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("demo_signups_ip_hash_created_at_idx").on(t.ipHash, t.createdAt), index("demo_signups_created_at_idx").on(t.createdAt)],
+);

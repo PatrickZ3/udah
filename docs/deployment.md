@@ -22,6 +22,8 @@ Nothing in this repo stores or changes Vercel's settings. Env vars live in three
 | `VAPID_SUBJECT` | `mailto:` address | same |
 | `REMINDER_TOKEN_SECRET` | its own value: `openssl rand -base64 32` | its **own** value |
 | `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | optional (no schedule targets Previews) | from the Upstash console → QStash → Signing Keys |
+| `DEMO_IP_SECRET` | its own value: `openssl rand -base64 32` | its **own** value |
+| `CRON_SECRET` | optional (Vercel Cron only calls Production) | its **own** value: `openssl rand -base64 32`. Vercel sends it to `/api/cron/demo-cleanup` |
 
 `QSTASH_TOKEN` is not needed on Vercel: the app never publishes to QStash, it only receives. The schedule is created in the Upstash console.
 
@@ -68,5 +70,9 @@ Before it applies anything it prints `drizzle-kit → DATABASE_URL @ ep-…`: th
    - a medication due in the next few minutes → the reminder arrives within 5 min; the QStash log shows 200s
    - accessibility (step 11) on a real phone: everything tappable, nothing clipped; tab + Esc on desktop
    - Settings → My data → delete the account → back on sign-in
+
+## Demo cleanup (V1 step 13)
+
+`vercel.json` schedules a daily Vercel Cron (09:00 UTC) → `GET /api/cron/demo-cleanup`. Vercel adds `Authorization: Bearer $CRON_SECRET` itself; without the right header the route answers 401. It shows under Vercel → Project → Settings → Cron Jobs after the first production deploy that includes `vercel.json`, where it can also be run by hand.
 
 A reminder run can be triggered by hand: QStash → Request Builder → POST to the cron URL (it is signed like the scheduled calls). It only sends doses due in the last 15 min (`SEND_GRACE_MIN`), never twice.
