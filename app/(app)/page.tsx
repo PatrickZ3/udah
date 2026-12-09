@@ -255,7 +255,7 @@ function RefillLink({ medId, name, className }: { medId: string; name: string; c
     <Link
       href={`/?refill=${medId}`}
       scroll={false}
-      className={`${className} min-h-11 items-center px-1 font-bold text-warning-ink-strong underline underline-offset-4`}
+      className={`${className} min-h-11 min-w-11 items-center justify-center px-1 font-bold text-warning-ink-strong underline underline-offset-4`}
       aria-label={`Refill ${name}`}
     >
       Refill

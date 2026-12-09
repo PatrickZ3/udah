@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { setTimezone } from "@/actions/settings";
 import { Button } from "@/components/ui/button";
 
-const link = "flex min-h-11 items-center font-bold text-primary underline underline-offset-4";
+const link = "flex min-h-11 min-w-11 items-center justify-center font-bold text-primary underline underline-offset-4";
 
 // Aliases like "UTC" aren't in the canonical list; keep the saved zone selectable.
 const zoneList = (current: string) => {

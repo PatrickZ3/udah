@@ -42,7 +42,8 @@ Build one version at a time. Each one must work end to end before the next start
 - V1 step 8 (PWA + push subscribe) done: plain `public/sw.js` (no Serwist, nothing cached), subscribe/remove Server Actions in `actions/push.ts`, `/reminders` (Turn on reminders, after the first medication), Today reminders card, Settings (timezone + mismatch banner, devices + "Send a test reminder", follow-up, quiet hours, missed-after), `lib/push.ts` (`sendPush`, lazy `pushEnv()`), `scripts/send-test-push.ts`. Decision N.
 - V1 step 9 (reminder dispatch) done: pure `lib/reminders/plan.ts` + `dispatch.ts` (claim `reminder_log`, then send), `/api/cron/reminders` (QStash signature), `/api/doses/quick-log` (HMAC token, `lib/reminders/token.ts`), notification buttons in `sw.js`, `scripts/dispatch-reminders.ts`. Decision O.
 - V1 step 10 (delete my account) done: `lib/account.ts` `deleteUserAccount()` (one cascade delete from `user`, reused by the step 13 demo cleanup), `deleteAccount` action (typed "delete", then sign-out, then `/sign-in?deleted=1`), "My data" section in Settings. No migration: every table already cascades.
-- Next step: V1 step 11, accessibility pass + Playwright flow.
+- V1 step 11 (accessibility + e2e) done: `e2e/flow.spec.ts` (fresh account → add medication → Mark taken → Recent log, then deletes the account), `e2e/a11y.spec.ts` (axe WCAG 2.2 A/AA + 44 px targets on every screen and modal at 390 / 1440 px, keyboard focus + modal Esc). Fixes: "Mark taken" and week-strip names start with their visible text (WCAG 2.5.3), Refill and time-zone Edit targets 44 px wide.
+- Next step: V1 step 12, deploy to Vercel.
 
 ## Stack
 
@@ -73,7 +74,7 @@ npm run dev            # local dev
 npm run build          # production build
 npm run lint
 npm run test           # vitest
-npm run test:e2e       # playwright: layout checks (needs `next start -p 3123`)
+npm run test:e2e       # playwright: layout, a11y (axe) and the V1 flow (needs `next start -p 3123` + seeded dev DB)
 npm run brand:build    # regenerate public/brand/ icons (SVG + PNG) from components/Cek.tsx
 npx drizzle-kit generate   # create a migration from lib/db/schema.ts
 npx drizzle-kit migrate    # apply migrations to DATABASE_URL

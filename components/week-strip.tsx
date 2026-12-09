@@ -66,21 +66,16 @@ function StripCell({ day: d }: { day: StripDay }) {
       <span className="flex h-5 items-center">
         {d.isToday ? <span className="text-sm font-bold">Today</span> : d.state && <DayStatusIcon state={d.state} small inverse={d.selected} />}
       </span>
+      {/* Spoken after the visible "Thu 3", not instead of it, so voice control can say what it sees. */}
+      <span className="sr-only">, {d.label}</span>
     </>
   );
   const cell = `flex h-[78px] w-full max-w-16 min-w-11 flex-col items-center justify-center gap-1 rounded-[24px] ${tone}`;
-  if (d.href === null) {
-    return (
-      <span className={cell} aria-label={d.label}>
-        {body}
-      </span>
-    );
-  }
+  if (d.href === null) return <span className={cell}>{body}</span>;
   return (
     <Link
       href={d.href}
       scroll={false}
-      aria-label={d.label}
       aria-current={d.selected ? "date" : undefined}
       className={`${cell} ${d.selected ? "" : "hover:bg-surface-muted"} focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none`}
     >
