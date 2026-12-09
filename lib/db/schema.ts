@@ -203,10 +203,6 @@ export const doseEvents = pgTable(
     status: doseStatus("status").notNull(),
     takenAt: timestamptz("taken_at"), // what the user reports; null when skipped
     skipReason: text("skip_reason"),
-    // Deprecated (decision U): side effects moved to `side_effects`. Nothing reads or writes these;
-    // they're dropped in a later migration, once production no longer runs code that uses them.
-    sideEffect: text("side_effect"),
-    sideEffectSeverity: sideEffectSeverity("side_effect_severity"),
     note: text("note"), // "Note for your doctor", with or without a side effect
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at")
@@ -218,7 +214,6 @@ export const doseEvents = pgTable(
     primaryKey({ columns: [t.scheduleId, t.scheduledFor] }),
     index("dose_events_user_scheduled_idx").on(t.userId, t.scheduledFor),
     check("dose_events_taken_at", sql`(${t.status} = 'taken') = (${t.takenAt} is not null)`),
-    check("dose_events_side_effect_severity", sql`(${t.sideEffect} is null) = (${t.sideEffectSeverity} is null)`),
   ],
 );
 

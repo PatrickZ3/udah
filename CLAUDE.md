@@ -33,13 +33,13 @@ Check this first when asked "what's next". Update it in the same commit as each 
 **Code**
 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
-- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR pending; then [ ] drop the old `dose_events.side_effect*` columns) · [ ] Insights · [ ] doctor report PDF
+- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR pending) · [ ] Insights · [ ] doctor report PDF
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
 **Outside the repo** (last checked 2026-12-09)
 
-- [x] Neon `main` (production) migrated through `0009_side_effects` (2026-12-09). [ ] `0010_side_effects_table` + `0011_side_effects_backfill` (dev + test done) must be applied to `main` before the multi-select side effects ship. Every new migration must be applied to `main` before its code ships (`docs/deployment.md`); bump this line when it is.
+- [x] Neon `main` (production) migrated through `0011_side_effects_backfill` (2026-12-09). [ ] `0012_side_effects_final_copy` + `0013_drop_old_side_effect_cols` (dev + test done) go to `main` **after** that PR deploys (drops run after their code; `docs/deployment.md`). Every new migration that adds something must be applied to `main` before its code ships, and one that drops something after (`docs/deployment.md`); bump this line when it is.
 - [x] Vercel project live at https://udah-plum.vercel.app (production branch `main`). Production env vars set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `VAPID_*` (4), `REMINDER_TOKEN_SECRET`, `QSTASH_CURRENT/NEXT_SIGNING_KEY`.
 - [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
@@ -67,7 +67,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1 step 13 ("Try the demo") code done: Better Auth `anonymous` plugin (HTTP routes disabled; only `actions/demo.ts` `startDemo`), migration `0003_demo` (`user.is_anonymous`, `user.demo_expires_at`, `demo_signups`, later replaced by `rate_events` in the V1 review), `lib/demo/limits.ts` (5/IP/hour, 100/day, HMAC'd IP), `lib/demo/history.ts` (shared with `scripts/seed.ts`), daily Vercel Cron → `/api/cron/demo-cleanup` (`CRON_SECRET`), demo banner on every app screen, `e2e/demo.spec.ts`. Decision Q.
 - V1 full code review done (PR #13): fixed time zone changes breaking past history (decision R, migrations `0004`–`0006`), sign-in/sign-up rate limits (decision S, `rate_events`, migrations `0007`–`0008`), demo seed failure cleanup, dead code removed.
 - V1.5 side-effect log done: `dose_events.side_effect` / `side_effect_severity` / `note` (migration `0009_side_effects`, no separate table), chips + severity + note in the Log a dose modal, shown in the medication's Recent log, synthetic side effects in the seed. Decision T.
-- Several side effects per dose done: `side_effects` table (migrations `0010` + `0011` backfill), multi-select chips with a severity per symptom, `getDoseEvents` returns `sideEffects`. Decision U.
+- Several side effects per dose done: `side_effects` table (migrations `0010` + `0011` backfill, `0012` final copy + `0013` drops the old columns), multi-select chips with a severity per symptom, `getDoseEvents` returns `sideEffects`. Decision U.
 - Next step: V1.5, Insights.
 
 ## Stack
@@ -151,7 +151,7 @@ tests/, e2e/, docs/
 
 ## Data model
 
-Tables: Better Auth tables (`user` gets a `timezone` IANA field, plus `isAnonymous` + `demo_expires_at` for demo users) · `medications` (optional `din`, `unit`, `supply_count`, `supply_counted_at`) · `schedules` (one row per dose time: recurrence rule, `quantity`, `timezone` of that version, `effective_from`, `effective_to`) · `dose_events` (also holds the doctor `note`; its old `side_effect*` columns are deprecated, decision U) · `side_effects` (one row per symptom of a dose: `name`, `severity`; FK to the dose, cascade) · `dose_snoozes` · `push_subscriptions` · `reminder_log` · `user_settings` · `drug_info_cache` (V2, not created yet; `din`, raw JSON, `fetched_at`; refresh weekly) · `rate_events` (`key` = scope + HMAC of IP/email, `created_at`; demo, sign-in and sign-up limits). Decisions behind these are in `docs/decisions.md`.
+Tables: Better Auth tables (`user` gets a `timezone` IANA field, plus `isAnonymous` + `demo_expires_at` for demo users) · `medications` (optional `din`, `unit`, `supply_count`, `supply_counted_at`) · `schedules` (one row per dose time: recurrence rule, `quantity`, `timezone` of that version, `effective_from`, `effective_to`) · `dose_events` (also holds the doctor `note`) · `side_effects` (one row per symptom of a dose: `name`, `severity`; FK to the dose, cascade) · `dose_snoozes` · `push_subscriptions` · `reminder_log` · `user_settings` · `drug_info_cache` (V2, not created yet; `din`, raw JSON, `fetched_at`; refresh weekly) · `rate_events` (`key` = scope + HMAC of IP/email, `created_at`; demo, sign-in and sign-up limits). Decisions behind these are in `docs/decisions.md`.
 
 - **Schedules are versioned, never edited in place.** An edit sets `effective_to = now` on the old row and inserts a new one. One exception: logging a dose from before a medication's start, the user may choose to move the first version's start back to that day (decision M). Recurrence types: daily, specific weekdays, every N hours, optional start and end date. No as-needed (PRN) doses in V1.
 - `schedules.quantity` is a decimal (half-tablets are allowed); `medications.unit` is tablet / mL / puff….

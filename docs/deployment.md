@@ -57,6 +57,8 @@ read -s PROD_DB && DATABASE_URL="$PROD_DB" npx drizzle-kit migrate; unset PROD_D
 
 Before it applies anything it prints `drizzle-kit → DATABASE_URL @ ep-…`: that endpoint id must be `main`'s (Neon console → Branches → main → Compute). If it isn't, press Ctrl-C.
 
+**Order:** a migration that *adds* something (table, nullable column) goes to `main` **before** its code ships. A migration that *drops* something goes **after** the code that stops using it is live: Drizzle's `select()` names every column in the deployed schema, so dropping first breaks the running site until the deploy finishes (first case: `0013`, decision U).
+
 ## First deploy checklist (V1 step 12)
 
 1. Neon: copy `main`'s **pooled** connection string. Migrate it (above).
