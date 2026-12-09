@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // The V1 flow (decision E): sign in → add a medication → log a dose → see it on the medication's
-// details. A fresh account per run keeps the seeded demo data untouched, and deleting it afterwards
+// details, then in Insights (V1.5). A fresh account per run keeps the seeded demo data untouched, and deleting it afterwards
 // (in afterEach, so it runs even when the test fails) leaves nothing behind in the dev DB.
 const med = "Testamol";
 
@@ -13,7 +13,7 @@ test.afterEach(async ({ page }) => {
   await page.waitForURL(/\/sign-in\?deleted=1/);
 });
 
-test("sign up → add medication → mark taken → see it in the recent log", async ({ page }) => {
+test("sign up → add medication → mark taken → see it in the recent log and Insights", async ({ page }) => {
   await page.goto("/sign-up");
   await page.getByLabel("Your name").fill("E2E Patient");
   await page.getByLabel("Email").fill(`e2e-${Date.now()}@udah.test`);
@@ -37,4 +37,8 @@ test("sign up → add medication → mark taken → see it in the recent log", a
   await page.getByRole("link", { name: new RegExp(`View history and details.*${med}`) }).click();
   const recent = page.getByRole("dialog").getByRole("region", { name: "Recent log" });
   await expect(recent.getByRole("link", { name: /Today, 12:00 AM/ })).toContainText("Taken");
+
+  await page.goto("/insights");
+  await expect(page.getByText("1 of 1 doses")).toBeVisible();
+  await expect(page.getByRole("region", { name: "By medication" })).toContainText(`${med}100%`);
 });

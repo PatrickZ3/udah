@@ -33,7 +33,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 **Code**
 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
-- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [ ] Insights · [ ] doctor report PDF
+- V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights · [ ] doctor report PDF
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
@@ -68,7 +68,8 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1 full code review done (PR #13): fixed time zone changes breaking past history (decision R, migrations `0004`–`0006`), sign-in/sign-up rate limits (decision S, `rate_events`, migrations `0007`–`0008`), demo seed failure cleanup, dead code removed.
 - V1.5 side-effect log done: `dose_events.side_effect` / `side_effect_severity` / `note` (migration `0009_side_effects`, no separate table), chips + severity + note in the Log a dose modal, shown in the medication's Recent log, synthetic side effects in the seed. Decision T.
 - Several side effects per dose done: `side_effects` table (migrations `0010` + `0011` backfill, `0012` final copy + `0013` drops the old columns), multi-select chips with a severity per symptom, `getDoseEvents` returns `sideEffects`. Decision U.
-- Next step: V1.5, Insights.
+- V1.5 Insights done: `/insights?range=14|30|90`, pure `lib/adherence.ts` (missed doses count against "recorded doses taken"), div bars (weekly for 90 days), by medication + time-of-day sentence, skip reasons, side-effect counts. No Recharts. Decision V.
+- Next step: V1.5, doctor report PDF.
 
 ## Stack
 
@@ -80,7 +81,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 | Auth | Better Auth (email + password, no email verification), Drizzle adapter |
 | Validation | Zod (shared client/server), react-hook-form |
 | Dates | `date-fns` + `@date-fns/tz` |
-| Charts | Recharts |
+| Charts | plain div bars in Server Components (decision V); Recharts only if a later chart needs it |
 | PWA / push | hand-written `public/sw.js` (push + click only, no caching; decision N), `web-push` (VAPID) |
 | Scheduler | Upstash QStash: one schedule every 5 min → `/api/cron/reminders` |
 | PDF | `@react-pdf/renderer` |

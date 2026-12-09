@@ -74,6 +74,12 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
       await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
       await expectAccessible(page, "History");
 
+      for (const range of [14, 90]) {
+        await page.goto(`/insights?range=${range}`);
+        await expect(page.getByRole("heading", { name: "Recorded doses taken" })).toBeVisible();
+        await expectAccessible(page, `Insights ${range} days`);
+      }
+
       await page.goto("/medications");
       await expect(page.getByRole("heading", { name: /^Scheduled · / })).toBeVisible();
       await expectAccessible(page, "My medications");
