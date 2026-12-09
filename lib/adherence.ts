@@ -1,5 +1,5 @@
 import { localHour, medLabel, partOfDay } from "@/lib/format";
-import { addDays, isUntracked, type DoseItem } from "@/lib/schedule/items";
+import { addDays, addMonths, isUntracked, type DoseItem } from "@/lib/schedule/items";
 import { localDateKey } from "@/lib/schedule/expand";
 import { SEVERITIES } from "@/lib/validation/dose";
 
@@ -7,8 +7,9 @@ import { SEVERITIES } from "@/lib/validation/dose";
 // A dose counts once it's taken, skipped or missed. Unconfirmed (still in the grace window) and
 // upcoming doses are too early to judge; unlogged doses from before a medication's start are neutral.
 
-export const RANGES = [14, 30, 90] as const;
+export const RANGES = [14, 30, 90, "all"] as const;
 export type Range = (typeof RANGES)[number];
+export type BarUnit = "day" | "week" | "month";
 
 export type Tally = { taken: number; skipped: number; missed: number; total: number };
 export type Bar = { fromKey: string; toKey: string } & Tally;
@@ -37,27 +38,47 @@ export function percentTaken({ taken, total }: Pick<Tally, "taken" | "total">): 
   return taken < total ? Math.min(pct, 99) : pct;
 }
 
-/** `?range=` from the URL: 14, 30 or 90 days, else 14. */
+/** `?range=` from the URL: 14, 30, 90 or "all", else 14. */
 export function pickRange(raw: unknown): Range {
   return RANGES.find((r) => String(r) === raw) ?? 14;
 }
 
+/** First day of a range. "all" starts at the first medication's start (`firstKey`), never after today. */
+export const rangeStartKey = (range: Range, todayKey: string, firstKey: string | null) =>
+  range === "all" ? (firstKey && firstKey < todayKey ? firstKey : todayKey) : addDays(todayKey, -(range - 1));
+
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+const monthEnd = (key: string) => addDays(`${addMonths(key.slice(0, 7), 1)}-01`, -1);
+
 /**
- * One bar per day for 14 and 30 days; one per 7 days for 90 (a phone can't show 90 bars). Weeks are
- * counted back from today, so the last bar always ends today and only the first may be shorter.
+ * Bars from `fromKey` to today, sized to the span so a phone can show them: one per day up to
+ * 31 days, one per 7 days up to 182 (counted back from today, so only the first may be short), then
+ * one per calendar month (the first and last cut to the range).
  */
-export function bars(items: DoseItem[], range: Range, todayKey: string, timeZone: string): Bar[] {
-  const size = range === 90 ? 7 : 1;
-  const byDay = Map.groupBy(items.filter(counts), (i) => localDateKey(i.scheduledFor, timeZone));
-  const result: Bar[] = [];
-  for (let end = 0; end < range; end += size) {
-    const toKey = addDays(todayKey, -end);
-    const fromKey = addDays(todayKey, -Math.min(end + size, range) + 1);
-    const t = empty();
-    for (let k = fromKey; k <= toKey; k = addDays(k, 1)) for (const i of byDay.get(k) ?? []) add(t, i);
-    result.unshift({ fromKey, toKey, ...t });
+export function bars(items: DoseItem[], fromKey: string, todayKey: string, timeZone: string): { unit: BarUnit; bars: Bar[] } {
+  const span = daysBetween(fromKey, todayKey) + 1;
+  const unit: BarUnit = span <= 31 ? "day" : span <= 182 ? "week" : "month";
+  const ranges: { fromKey: string; toKey: string }[] = [];
+  if (unit === "month") {
+    for (let m = fromKey; m <= todayKey; m = `${addMonths(m.slice(0, 7), 1)}-01`) {
+      ranges.push({ fromKey: m, toKey: monthEnd(m) < todayKey ? monthEnd(m) : todayKey });
+    }
+  } else {
+    const size = unit === "week" ? 7 : 1;
+    for (let toKey = todayKey; toKey >= fromKey; toKey = addDays(toKey, -size)) {
+      const start = addDays(toKey, -(size - 1));
+      ranges.unshift({ fromKey: start > fromKey ? start : fromKey, toKey });
+    }
   }
-  return result;
+  const byDay = Map.groupBy(items.filter(counts), (i) => localDateKey(i.scheduledFor, timeZone));
+  return {
+    unit,
+    bars: ranges.map((r) => {
+      const t = empty();
+      for (let k = r.fromKey; k <= r.toKey; k = addDays(k, 1)) for (const i of byDay.get(k) ?? []) add(t, i);
+      return { ...r, ...t };
+    }),
+  };
 }
 
 /** Per medication, lowest share taken first (what needs a look comes first), then by name. */

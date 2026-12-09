@@ -13,6 +13,9 @@ async function signIn(page: Page) {
 }
 
 async function expectAccessible(page: Page, screen: string) {
+  // Axe reads colours as they are now, so a fade (a button leaving its 50% disabled look, Insights
+  // fading in) caught mid-way fails contrast. Check the settled page.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const summary = violations.map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(" ")}`).join("\n")}`);
   expect.soft(summary, `${screen}: axe violations`).toEqual([]);
@@ -74,7 +77,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
       await expect(page.getByRole("heading", { level: 1, name: "History" })).toBeVisible();
       await expectAccessible(page, "History");
 
-      for (const range of [14, 90]) {
+      for (const range of [14, 90, "all"]) {
         await page.goto(`/insights?range=${range}`);
         await expect(page.getByRole("heading", { name: "Recorded doses taken" })).toBeVisible();
         await expectAccessible(page, `Insights ${range} days`);

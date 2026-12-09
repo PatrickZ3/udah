@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bars, byMedication, percentTaken, pickRange, sideEffectCounts, skipReasons, tally, timeOfDayPattern } from "@/lib/adherence";
+import { bars, byMedication, percentTaken, pickRange, rangeStartKey, sideEffectCounts, skipReasons, tally, timeOfDayPattern } from "@/lib/adherence";
 import type { DoseItem } from "@/lib/schedule/items";
 
 const TZ = "America/Toronto";
@@ -49,31 +49,49 @@ describe("tally / percentTaken", () => {
   });
 });
 
-describe("pickRange", () => {
-  it("accepts 14 / 30 / 90 only", () => {
+describe("pickRange / rangeStartKey", () => {
+  it("accepts 14 / 30 / 90 / all only", () => {
     expect(pickRange("30")).toBe(30);
-    expect(pickRange("90")).toBe(90);
+    expect(pickRange("all")).toBe("all");
     expect(pickRange("7")).toBe(14);
     expect(pickRange(undefined)).toBe(14);
+  });
+
+  it("all time starts at the first medication, never after today", () => {
+    expect(rangeStartKey(14, "2026-12-09", "2026-01-01")).toBe("2026-11-26");
+    expect(rangeStartKey("all", "2026-12-09", "2026-01-01")).toBe("2026-01-01");
+    expect(rangeStartKey("all", "2026-12-09", "2026-12-20")).toBe("2026-12-09");
+    expect(rangeStartKey("all", "2026-12-09", null)).toBe("2026-12-09");
   });
 });
 
 describe("bars", () => {
-  it("one bar per day, oldest first, ending today, empty days kept", () => {
-    const b = bars([dose(9, 8, "taken"), dose(9, 20, "missed"), dose(7, 8, "taken")], 14, "2026-12-09", TZ);
+  it("one bar per day up to 31 days, oldest first, ending today, empty days kept", () => {
+    const { unit, bars: b } = bars([dose(9, 8, "taken"), dose(9, 20, "missed"), dose(7, 8, "taken")], "2026-11-26", "2026-12-09", TZ);
+    expect(unit).toBe("day");
     expect(b).toHaveLength(14);
     expect(b[0].fromKey).toBe("2026-11-26");
     expect(b.at(-1)).toMatchObject({ fromKey: "2026-12-09", toKey: "2026-12-09", taken: 1, missed: 1, total: 2 });
     expect(b.at(-2)!.total).toBe(0);
     expect(b.at(-3)).toMatchObject({ taken: 1, total: 1 });
+    expect(bars([], "2026-11-09", "2026-12-09", TZ).unit).toBe("day"); // 31 days
   });
 
   it("90 days: weeks counted back from today, only the first is short", () => {
-    const b = bars([dose(3, 8, "taken"), dose(9, 8, "skipped")], 90, "2026-12-09", TZ);
+    const { unit, bars: b } = bars([dose(3, 8, "taken"), dose(9, 8, "skipped")], "2026-09-11", "2026-12-09", TZ);
+    expect(unit).toBe("week");
     expect(b).toHaveLength(13);
     expect(b.at(-1)).toMatchObject({ fromKey: "2026-12-03", toKey: "2026-12-09", taken: 1, skipped: 1, total: 2 });
-    expect(b[0].toKey).toBe("2026-09-16");
-    expect(b[0].fromKey).toBe("2026-09-11"); // 6 days: 90 = 12 × 7 + 6
+    expect(b[0]).toMatchObject({ fromKey: "2026-09-11", toKey: "2026-09-16" }); // 6 days: 90 = 12 × 7 + 6
+  });
+
+  it("over 182 days: calendar months, first and last cut to the range", () => {
+    const { unit, bars: b } = bars([dose(1, 8, "taken"), dose(9, 8, "missed")], "2026-03-15", "2026-12-09", TZ);
+    expect(unit).toBe("month");
+    expect(b).toHaveLength(10);
+    expect(b[0]).toMatchObject({ fromKey: "2026-03-15", toKey: "2026-03-31", total: 0 });
+    expect(b[1]).toMatchObject({ fromKey: "2026-04-01", toKey: "2026-04-30" });
+    expect(b.at(-1)).toMatchObject({ fromKey: "2026-12-01", toKey: "2026-12-09", taken: 1, missed: 1, total: 2 });
   });
 });
 
