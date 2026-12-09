@@ -117,6 +117,7 @@ const userId = () =>
 export const recurrenceKind = pgEnum("recurrence_kind", ["daily", "weekdays", "interval"]);
 export const doseStatus = pgEnum("dose_status", ["taken", "skipped"]);
 export const reminderKind = pgEnum("reminder_kind", ["due", "follow-up"]);
+export const sideEffectSeverity = pgEnum("side_effect_severity", ["mild", "moderate", "severe"]);
 
 export const medications = pgTable(
   "medications",
@@ -201,6 +202,10 @@ export const doseEvents = pgTable(
     status: doseStatus("status").notNull(),
     takenAt: timestamptz("taken_at"), // what the user reports; null when skipped
     skipReason: text("skip_reason"),
+    // One self-reported side effect per dose (decision T): what the user typed or picked, never diagnosed.
+    sideEffect: text("side_effect"),
+    sideEffectSeverity: sideEffectSeverity("side_effect_severity"),
+    note: text("note"), // "Note for your doctor", with or without a side effect
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at")
       .notNull()
@@ -211,6 +216,7 @@ export const doseEvents = pgTable(
     primaryKey({ columns: [t.scheduleId, t.scheduledFor] }),
     index("dose_events_user_scheduled_idx").on(t.userId, t.scheduledFor),
     check("dose_events_taken_at", sql`(${t.status} = 'taken') = (${t.takenAt} is not null)`),
+    check("dose_events_side_effect_severity", sql`(${t.sideEffect} is null) = (${t.sideEffectSeverity} is null)`),
   ],
 );
 

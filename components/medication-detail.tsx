@@ -141,8 +141,9 @@ function relativeDay(at: Date, now: Date, tz: string) {
 }
 
 function logDetail(i: DoseItem, tz: string, missedAfterMin: number) {
-  if (i.status === "taken") return `Taken at ${formatTime(i.takenAt!, tz)}`;
-  if (i.status === "skipped") return `Skipped: ${i.skipReason ?? "no reason"}`;
+  const effect = i.sideEffect ? ` · ${i.sideEffect.name} (${i.sideEffect.severity})` : "";
+  if (i.status === "taken") return `Taken at ${formatTime(i.takenAt!, tz)}${effect}`;
+  if (i.status === "skipped") return `Skipped: ${i.skipReason ?? "no reason"}${effect}`;
   if (i.status === "missed") return `No log after ${missedAfterMin / 60} hours`;
   return "Not logged yet";
 }

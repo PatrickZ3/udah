@@ -2,7 +2,7 @@ import { expandBeforeStart, expandSchedules, firstVersion, localDateKey, localDa
 import { doseStatus, type DoseStatus } from "@/lib/schedule/status";
 
 type Med = { id: string; name: string; strength: string | null; unit: string; instructions: string | null; schedules: (ScheduleRule & { medicationId: string })[] };
-type Event = { scheduleId: string; scheduledFor: Date; status: "taken" | "skipped"; takenAt: Date | null; skipReason: string | null };
+type Event = { scheduleId: string; scheduledFor: Date; status: "taken" | "skipped"; takenAt: Date | null; skipReason: string | null; sideEffect?: string | null; sideEffectSeverity?: string | null };
 type Snooze = { scheduleId: string; scheduledFor: Date; snoozedUntil: Date };
 
 export type DoseItem = {
@@ -13,6 +13,7 @@ export type DoseItem = {
   status: DoseStatus;
   takenAt: Date | null;
   skipReason: string | null;
+  sideEffect: { name: string; severity: string } | null;
   snoozedUntil: Date | null;
   beforeStart: boolean; // before the medication's first schedule version started (only shown on past days)
 };
@@ -61,6 +62,7 @@ export function buildDoseItems(args: {
       status: doseStatus({ scheduledFor: o.scheduledFor, event, now, missedAfterMin }),
       takenAt: event?.takenAt ?? null,
       skipReason: event?.skipReason ?? null,
+      sideEffect: event?.sideEffect && event.sideEffectSeverity ? { name: event.sideEffect, severity: event.sideEffectSeverity } : null,
       snoozedUntil: event ? null : (snoozes.get(key(o.scheduleId, o.scheduledFor)) ?? null),
       beforeStart: o.beforeStart,
     };

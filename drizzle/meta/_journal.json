@@ -64,6 +64,13 @@
       "when": 1796823198427,
       "tag": "0008_drop_demo_signups",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796828537027,
+      "tag": "0009_side_effects",
+      "breakpoints": true
     }
   ]
 }

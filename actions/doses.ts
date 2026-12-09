@@ -10,7 +10,7 @@ import { doseEvents, doseSnoozes, schedules } from "@/lib/db/schema";
 import { loadOccurrence } from "@/lib/occurrence";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { canLogAt } from "@/lib/schedule/status";
-import { SKIP_REASONS, SNOOZE_MINUTES } from "@/lib/validation/dose";
+import { NOTE_MAX, SEVERITIES, SIDE_EFFECT_MAX, SIDE_EFFECTS, SKIP_REASONS, SNOOZE_MINUTES } from "@/lib/validation/dose";
 
 // Actions return results instead of redirecting: the client shows the toast / Undo and
 // closes the modal, so the same actions work from any page and any future (v0) UI.
@@ -23,7 +23,14 @@ function upsertEvent(row: typeof doseEvents.$inferInsert) {
     .values(row)
     .onConflictDoUpdate({
       target: [doseEvents.scheduleId, doseEvents.scheduledFor],
-      set: { status: row.status, takenAt: row.takenAt ?? null, skipReason: row.skipReason ?? null, updatedAt: new Date() },
+      set: {
+        status: row.status,
+        takenAt: row.takenAt ?? null,
+        skipReason: row.skipReason ?? null,
+        // Only the full form sends these; a one-tap Taken keeps what was already recorded.
+        ...("sideEffect" in row && { sideEffect: row.sideEffect, sideEffectSeverity: row.sideEffectSeverity, note: row.note }),
+        updatedAt: new Date(),
+      },
     });
 }
 
@@ -68,6 +75,21 @@ function parseLocalDateTime(value: string, timeZone: string): Date | null {
   return new Date(new TZDate(y, mo - 1, d, h, mi, timeZone).getTime());
 }
 
+// One self-reported side effect per dose (decision T). Picking none clears it.
+const extrasSchema = z
+  .object({
+    sideEffect: z.enum([...SIDE_EFFECTS, "Other"]).optional(),
+    sideEffectOther: z.string().trim().max(SIDE_EFFECT_MAX, `Keep it under ${SIDE_EFFECT_MAX} characters`).optional(),
+    sideEffectSeverity: z.enum(SEVERITIES).optional(),
+    note: z.string().trim().max(NOTE_MAX, `Keep the note under ${NOTE_MAX} characters`).optional(),
+  })
+  .transform((v, ctx) => {
+    const sideEffect = v.sideEffect === "Other" ? v.sideEffectOther || null : (v.sideEffect ?? null);
+    if (v.sideEffect === "Other" && !sideEffect) ctx.addIssue({ code: "custom", message: "Describe the side effect" });
+    if (sideEffect && !v.sideEffectSeverity) ctx.addIssue({ code: "custom", message: "Choose how bad it was" });
+    return { sideEffect, sideEffectSeverity: sideEffect ? v.sideEffectSeverity! : null, note: v.note || null };
+  });
+
 const moveStartSchema = z.enum(["yes", "no"]).default("no");
 
 export async function logDose(occurrenceId: string, _prev: DoseFormState, formData: FormData): Promise<DoseFormState> {
@@ -79,6 +101,8 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
   const parsed = logSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Choose taken or skipped" };
   const input = parsed.data;
+  const extras = extrasSchema.safeParse(Object.fromEntries(formData));
+  if (!extras.success) return { error: extras.error.issues[0]?.message ?? "Check the side effect" };
   const moveStart = moveStartSchema.safeParse(formData.get("moveStart") ?? undefined);
   if (!moveStart.success) return { error: "Choose whether to count from this day" };
   const existing = await db.query.doseEvents.findFirst({
@@ -88,7 +112,7 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
 
   let row: typeof doseEvents.$inferInsert;
   if (input.status === "skipped") {
-    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "skipped", skipReason: input.skipReason };
+    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "skipped", skipReason: input.skipReason, ...extras.data };
   } else {
     let takenAt = input.when === "scheduled" ? scheduledFor : now;
     if (input.when === "other") {
@@ -98,7 +122,7 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
       if (!canLogAt(scheduledFor, t)) return { error: "That's more than 1 hour before the dose was due" };
       takenAt = t;
     }
-    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt };
+    row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt, ...extras.data };
   }
   const moveBack = beforeStart && moveStart.data === "yes";
   if (moveBack) {
