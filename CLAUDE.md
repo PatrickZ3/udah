@@ -41,7 +41,8 @@ Build one version at a time. Each one must work end to end before the next start
 - V1 step 8b (day history) done, ahead of step 8: Today takes `?date=` with a week strip + calendar button, `/history?month=&day=` month calendar, pure `summariseDays`. Decision M.
 - V1 step 8 (PWA + push subscribe) done: plain `public/sw.js` (no Serwist, nothing cached), subscribe/remove Server Actions in `actions/push.ts`, `/reminders` (Turn on reminders, after the first medication), Today reminders card, Settings (timezone + mismatch banner, devices + "Send a test reminder", follow-up, quiet hours, missed-after), `lib/push.ts` (`sendPush`, lazy `pushEnv()`), `scripts/send-test-push.ts`. Decision N.
 - V1 step 9 (reminder dispatch) done: pure `lib/reminders/plan.ts` + `dispatch.ts` (claim `reminder_log`, then send), `/api/cron/reminders` (QStash signature), `/api/doses/quick-log` (HMAC token, `lib/reminders/token.ts`), notification buttons in `sw.js`, `scripts/dispatch-reminders.ts`. Decision O.
-- Next step: V1 step 10, delete my account.
+- V1 step 10 (delete my account) done: `lib/account.ts` `deleteUserAccount()` (one cascade delete from `user`, reused by the step 13 demo cleanup), `deleteAccount` action (typed "delete", then sign-out, then `/sign-in?deleted=1`), "My data" section in Settings. No migration: every table already cascades.
+- Next step: V1 step 11, accessibility pass + Playwright flow.
 
 ## Stack
 

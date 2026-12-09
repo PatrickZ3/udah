@@ -30,3 +30,6 @@ export const reminderSettingsSchema = z
     }
     return { ...base, quietHoursStart: start.data, quietHoursEnd: end.data };
   });
+
+/** The word typed to confirm "Delete my account" (decision #17). */
+export const DELETE_CONFIRMATION = "delete";

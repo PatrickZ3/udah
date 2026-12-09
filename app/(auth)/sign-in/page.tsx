@@ -17,6 +17,15 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
 
 /** ?next= is checked again by the sign-in action (safePath); here it's only passed along. */
 async function SignInWithNext({ searchParams }: { searchParams: PageProps<"/sign-in">["searchParams"] }) {
-  const { next } = await searchParams;
-  return <SignInForm next={typeof next === "string" ? next : undefined} />;
+  const { next, deleted } = await searchParams;
+  return (
+    <>
+      {deleted === "1" && (
+        <p role="status" className="rounded-card border border-border bg-surface p-4">
+          Your account and all its data have been deleted.
+        </p>
+      )}
+      <SignInForm next={typeof next === "string" ? next : undefined} />
+    </>
+  );
 }
