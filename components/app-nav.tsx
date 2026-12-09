@@ -13,13 +13,12 @@ import { cn } from "@/lib/utils";
 // - phone (base): fixed bottom bar, icon over a short label
 // - tablet (md, 768–1023px): icon rail; labels are visually hidden but still read aloud
 // - desktop (lg, ≥1024px): full sidebar with labels
-type NavItem = { href: string; label: string; short: string; Icon: typeof Clock; soon?: boolean };
+type NavItem = { href: string; label: string; short: string; Icon: typeof Clock };
 
 const ITEMS: NavItem[] = [
   { href: "/", label: "Today", short: "Today", Icon: Clock },
   { href: "/medications", label: "Medications", short: "Meds", Icon: Pill },
-  // Shown from tablet up so the layout is final, but not a link until V1.5 builds it.
-  { href: "/insights", label: "Insights", short: "Insights", Icon: ChartColumn, soon: true },
+  { href: "/insights", label: "Insights", short: "Insights", Icon: ChartColumn },
   { href: "/settings", label: "Settings", short: "Settings", Icon: Settings },
 ];
 
@@ -60,20 +59,7 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
         <p className="hidden px-2 pb-8 lg:block">
           <SidebarLogo />
         </p>
-        {ITEMS.map(({ href, label, short, Icon, soon }) => {
-          if (soon) {
-            return (
-              // Not focusable and not a link: nothing to open yet. Hover shows why.
-              <span key={href} title={`${label}: coming soon`} className={cn(item, "hidden cursor-default md:flex lg:text-ink-muted")}>
-                <Icon className="size-6 opacity-60" aria-hidden="true" />
-                <span className="sr-only lg:not-sr-only">{label}</span>
-                <span className="sr-only">, coming soon</span>
-                <span aria-hidden="true" className="hidden rounded-[4px] bg-primary-tint px-2 py-0.5 text-sm font-bold text-primary lg:ml-auto lg:inline">
-                  Soon
-                </span>
-              </span>
-            );
-          }
+        {ITEMS.map(({ href, label, short, Icon }) => {
           // History is part of Today (reached from its calendar button), so Today stays highlighted there.
           const isActive = href === "/" ? pathname === "/" || !!pathname?.startsWith("/history") : !!pathname?.startsWith(href);
           return (
