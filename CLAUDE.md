@@ -72,6 +72,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1.5 doctor report done: `/report?range=30|90` or `?from=&to=`, preview card + Include toggles (`?effects=0`, `?notes=0`), `GET /api/report/pdf` (`@react-pdf/renderer`, download only, `no-store`), Print via `print:hidden`, pure `lib/report.ts` + `lib/report-load.ts`, "Doctor report" in the nav, flow e2e downloads the PDF. Decision W.
 - Slide animations done: the Insights range slides in from the tab's side (`components/range-slide.tsx`, replacing the fade + growing bars), the range / report-period pill and Today's week-strip day slide, the report slides on a tab change, and a main-nav click slides the new page in once its content has loaded (`lib/nav-slide.ts` + `app/(app)/template.tsx`, which now holds the disclaimer; page fallbacks use `components/loading.tsx`). All `motion-safe:` only; `e2e/slide.spec.ts` checks them with motion allowed. Decision V updated.
 - Phone nav: five pages fit on one line; Sign out moved to the Settings profile card on phones (sidebar keeps it from md up, `components/sign-out-button.tsx`).
+- 320 px check: `e2e/a11y.spec.ts` also runs at 320 px and fails if any page is wider than the screen; the modal Close button no longer shrinks beside a long title.
 - Next step: V2, drug details from Health Canada DPD (+ auto-fill Add medication).
 
 ## Stack

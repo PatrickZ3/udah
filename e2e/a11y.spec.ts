@@ -20,6 +20,18 @@ async function expectAccessible(page: Page, screen: string) {
   const summary = violations.map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(" ")}`).join("\n")}`);
   expect.soft(summary, `${screen}: axe violations`).toEqual([]);
 
+  // No sideways scrolling: nothing may be wider than the screen. Names the elements that stick out.
+  const overflow = await page.evaluate(() => {
+    if (document.documentElement.scrollWidth <= window.innerWidth) return [];
+    return [...document.querySelectorAll("body *")].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.right <= window.innerWidth + 0.5 || r.width === 0) return [];
+      const cls = typeof el.className === "string" ? el.className.slice(0, 60) : "";
+      return [`${el.tagName.toLowerCase()}.${cls} right=${Math.round(r.right)}`];
+    }).slice(0, 10);
+  });
+  expect.soft(overflow, `${screen}: wider than the screen`).toEqual([]);
+
   // Every visible control is at least 44 × 44 px. Links inside running text are exempt (WCAG 2.5.8).
   const small = await page.locator("a, button, input:not([type=hidden]), select, summary, [role=button]").evaluateAll((els) =>
     els.flatMap((el) => {
@@ -34,15 +46,14 @@ async function expectAccessible(page: Page, screen: string) {
         const label = el.closest("label")?.getBoundingClientRect();
         if (label && label.width >= 44 && label.height >= 44) return [];
       }
-      if (r.width >= 44 && r.height >= 44) return [];
-      const name = el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? el.tagName;
+      if (r.width >= 44 && r.height >= 44) return [];      const name = el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? el.tagName;
       return [`${el.tagName.toLowerCase()} "${name}" ${Math.round(r.width)}×${Math.round(r.height)}`];
     }),
   );
   expect.soft(small, `${screen}: touch targets under 44 px`).toEqual([]);
 }
 
-for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
   test.describe(`at ${size.width}px`, () => {
     test.beforeEach(async ({ page }) => page.setViewportSize(size));
 
