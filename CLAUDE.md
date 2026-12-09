@@ -32,19 +32,19 @@ Check this first when asked "what's next". Update it in the same commit as each 
 
 **Code**
 
-- V1: [x] steps 1–12 · [~] 13 "Try the demo" (code done on `v1-step13-demo`; ships once `0003_demo` + 2 env vars are on production) · [ ] full code review
+- V1: [x] steps 1–12 · [~] 13 "Try the demo" (code done on `v1-step13-demo`; ships once 2 env vars are on production) · [ ] full code review
 - V1.5: [ ] side-effect log · [ ] Insights · [ ] doctor report PDF
 - V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
-**Outside the repo** (last checked 2026-12-08)
+**Outside the repo** (last checked 2026-12-09)
 
-- [x] Neon `main` (production) migrated through `0002_sound_enabled`. Every new migration must be applied to `main` before its code ships (`docs/deployment.md`); bump this line when it is.
+- [x] Neon `main` (production) migrated through `0003_demo` (2026-12-09). Every new migration must be applied to `main` before its code ships (`docs/deployment.md`); bump this line when it is.
 - [x] Vercel project live at https://udah-plum.vercel.app (production branch `main`). Production env vars set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `VAPID_*` (4), `REMINDER_TOKEN_SECRET`, `QSTASH_CURRENT/NEXT_SIGNING_KEY`.
 - [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
 - [x] Neon `main` password reset after it was pasted in chat (2026-12-08); Vercel `DATABASE_URL` updated.
-- [ ] Step 13 before merging to `main`: migrate Neon `main` through `0003_demo`; add Production env vars `DEMO_IP_SECRET` + `CRON_SECRET`. After deploy: Vercel → Cron Jobs shows `/api/cron/demo-cleanup`.
+- [ ] Step 13 before merging to `main`: add Production env vars `DEMO_IP_SECRET` + `CRON_SECRET`. After deploy: Vercel → Cron Jobs shows `/api/cron/demo-cleanup`.
 
 ## Current status
 
