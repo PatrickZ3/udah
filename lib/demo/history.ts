@@ -84,7 +84,9 @@ export function buildDemoHistory(userId: string, tz: string, nowMs: number, newI
         const roll = random();
         if (roll < 0.85) {
           const lateMin = Math.floor(random() * 45);
-          out.doseEvents.push({ userId, scheduleId, scheduledFor, status: "taken", takenAt: new Date(scheduledFor.getTime() + lateMin * 60_000) });
+          // The rare dose with two side effects also gets a synthetic note, for the doctor report.
+          const note = roll < 0.01 ? "Felt queasy and a bit dizzy for an hour or so." : null;
+          out.doseEvents.push({ userId, scheduleId, scheduledFor, status: "taken", takenAt: new Date(scheduledFor.getTime() + lateMin * 60_000), note });
           // A few synthetic side effects (one dose with two) so Insights and the report have
           // something to show; reuses `roll` so the rest of the seeded history stays the same.
           if (roll < 0.03) out.sideEffects.push({ userId, scheduleId, scheduledFor, name: "Dizziness", severity: roll < 0.005 ? "moderate" : "mild" });

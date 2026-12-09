@@ -16,6 +16,7 @@ function dose(day: number, hh: number, status: DoseItem["status"], extra: Partia
     takenAt: null,
     skipReason: null,
     sideEffects: [],
+    note: null,
     snoozedUntil: null,
     beforeStart: false,
     ...extra,

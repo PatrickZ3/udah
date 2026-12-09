@@ -93,6 +93,7 @@ describe("nextDoseSlot", () => {
     takenAt: null,
     skipReason: null,
     sideEffects: [],
+    note: null,
     snoozedUntil: null,
     beforeStart: false,
   });
@@ -137,6 +138,7 @@ describe("summariseDays", () => {
     takenAt: null,
     skipReason: null,
     sideEffects: [],
+    note: null,
     snoozedUntil: null,
     beforeStart: false,
   });

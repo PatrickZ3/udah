@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, Clock, LogOut, Pill, Settings } from "lucide-react";
+import { ChartColumn, Clock, FileText, LogOut, Pill, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "@/actions/auth";
@@ -19,11 +19,12 @@ const ITEMS: NavItem[] = [
   { href: "/", label: "Today", short: "Today", Icon: Clock },
   { href: "/medications", label: "Medications", short: "Meds", Icon: Pill },
   { href: "/insights", label: "Insights", short: "Insights", Icon: ChartColumn },
+  { href: "/report", label: "Doctor report", short: "Report", Icon: FileText },
   { href: "/settings", label: "Settings", short: "Settings", Icon: Settings },
 ];
 
 const item =
-  "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-control px-3 text-sm text-ink-muted hover:text-ink " +
+  "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-control px-1 text-sm text-ink-muted hover:text-ink " +
   "md:size-12 md:min-h-12 md:flex-none md:gap-0 md:px-0 " +
   "lg:h-12 lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-lg lg:text-ink " +
   "focus-visible:outline-3 focus-visible:outline-ring";
@@ -46,7 +47,7 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-surface md:sticky md:top-0 md:order-first md:h-dvh md:w-20 md:shrink-0 md:border-t-0 md:border-r lg:w-60 xl:w-64"
+      className="fixed inset-x-0 bottom-0 z-10 border-t print:hidden border-border bg-surface md:sticky md:top-0 md:order-first md:h-dvh md:w-20 md:shrink-0 md:border-t-0 md:border-r lg:w-60 xl:w-64"
     >
       <div className="flex h-[76px] md:h-full md:flex-col md:items-center md:gap-2 md:px-4 md:py-6 lg:items-stretch">
         {/* Tablet rail: the Cek tile. Desktop: the whole Cek beside the wordmark. */}
