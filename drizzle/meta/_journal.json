@@ -71,6 +71,20 @@
       "when": 1796828537027,
       "tag": "0009_side_effects",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796830285892,
+      "tag": "0010_side_effects_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796830286367,
+      "tag": "0011_side_effects_backfill",
+      "breakpoints": true
     }
   ]
 }

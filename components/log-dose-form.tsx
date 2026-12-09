@@ -6,7 +6,17 @@ import { chipClass, Choice } from "@/components/choice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { NOTE_MAX, SEVERITIES, SIDE_EFFECT_MAX, SIDE_EFFECTS, SKIP_REASONS } from "@/lib/validation/dose";
+import {
+  NOTE_MAX,
+  OTHER_SIDE_EFFECT_FIELD,
+  SEVERITIES,
+  SIDE_EFFECT_CHOICES,
+  SIDE_EFFECT_MAX,
+  SIDE_EFFECTS,
+  SKIP_REASONS,
+  severityField,
+  type SideEffectInput,
+} from "@/lib/validation/dose";
 
 export type LogDoseFormProps = {
   occurrenceId: string;
@@ -15,8 +25,7 @@ export type LogDoseFormProps = {
   initialTakenAt: string; // datetime-local value
   nowLocal: string;
   scheduledLocal: string;
-  initialSideEffect: string | null;
-  initialSeverity: (typeof SEVERITIES)[number] | null;
+  initialSideEffects: SideEffectInput[];
   initialNote: string | null;
   moveStart?: { startedOn: string; thisDay: string }; // a dose from before the medication's start date
   onSaved: (saved: NonNullable<DoseFormState["saved"]>) => void;
@@ -85,7 +94,7 @@ export function LogDoseForm({ onSaved, ...props }: LogDoseFormProps) {
         </fieldset>
       )}
 
-      <SideEffectFields initialSideEffect={props.initialSideEffect} initialSeverity={props.initialSeverity} />
+      <SideEffectFields initial={props.initialSideEffects} />
 
       <div className="flex flex-col gap-2">
         <label htmlFor="note" className="text-lg font-bold">
@@ -137,64 +146,72 @@ export function LogDoseForm({ onSaved, ...props }: LogDoseFormProps) {
   );
 }
 
-const isPreset = (v: string | null) => (SIDE_EFFECTS as readonly string[]).includes(v ?? "");
+const isPreset = (name: string) => (SIDE_EFFECTS as readonly string[]).includes(name);
 const severityClass = cn(chipClass, "justify-center rounded-control px-2");
 
-/** "Any side effects?": one chip (tap again to clear), then how bad it was (decision T). */
-function SideEffectFields({ initialSideEffect, initialSeverity }: Pick<LogDoseFormProps, "initialSideEffect" | "initialSeverity">) {
-  const [picked, setPicked] = useState<string | null>(initialSideEffect && !isPreset(initialSideEffect) ? "Other" : initialSideEffect);
-  const [other, setOther] = useState(initialSideEffect && !isPreset(initialSideEffect) ? initialSideEffect : "");
-  const name = picked === "Other" ? other.trim() : picked;
+/** "Any side effects?": any chips plus one "Other", each with its own severity (decision U). */
+function SideEffectFields({ initial }: { initial: SideEffectInput[] }) {
+  const custom = initial.find((e) => !isPreset(e.name));
+  const [picked, setPicked] = useState<string[]>(initial.map((e) => (isPreset(e.name) ? e.name : "Other")));
+  const [other, setOther] = useState(custom?.name ?? "");
+  // Chip order, not tap order, so the severity rows don't jump around.
+  const chosen = SIDE_EFFECT_CHOICES.filter((c) => picked.includes(c));
+  const toggle = (c: string) => setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
+  const initialSeverity = (c: string) => (c === "Other" ? custom : initial.find((e) => e.name === c))?.severity;
 
   return (
     <>
       <fieldset>
         <legend className="mb-3 text-lg font-bold">Any side effects? (optional)</legend>
+        <p className="mb-3 text-ink-muted">Pick all that apply.</p>
         <div className="flex flex-wrap gap-3">
-          {[...SIDE_EFFECTS, "Other"].map((v) => (
+          {SIDE_EFFECT_CHOICES.map((c) => (
             <Choice
-              key={v}
-              className={v === "Other" ? cn(chipClass, "border-dashed") : chipClass}
-              type="radio"
+              key={c}
+              className={c === "Other" ? cn(chipClass, "border-dashed") : chipClass}
+              type="checkbox"
               name="sideEffect"
-              value={v}
-              checked={picked === v}
-              onChange={() => setPicked(v)}
-              // A radio can't be unticked, so tapping the picked chip again clears it.
-              onClick={() => picked === v && setPicked(null)}
+              value={c}
+              checked={picked.includes(c)}
+              onChange={() => toggle(c)}
             >
-              {v === "Other" ? "+ Other" : v}
+              {c === "Other" ? "+ Other" : c}
             </Choice>
           ))}
         </div>
-        {picked && (
-          <Button type="button" variant="link" className="mt-1 px-0" onClick={() => setPicked(null)}>
-            No side effect
-          </Button>
-        )}
       </fieldset>
 
-      {picked === "Other" && (
+      {picked.includes("Other") && (
         <div className="flex flex-col gap-2">
-          <label htmlFor="sideEffectOther" className="text-lg font-bold">
-            What was it?
+          <label htmlFor={OTHER_SIDE_EFFECT_FIELD} className="text-lg font-bold">
+            What was the other side effect?
           </label>
-          <Input id="sideEffectOther" name="sideEffectOther" value={other} onChange={(e) => setOther(e.target.value)} maxLength={SIDE_EFFECT_MAX} required />
+          <Input
+            id={OTHER_SIDE_EFFECT_FIELD}
+            name={OTHER_SIDE_EFFECT_FIELD}
+            value={other}
+            onChange={(e) => setOther(e.target.value)}
+            maxLength={SIDE_EFFECT_MAX}
+            required
+          />
         </div>
       )}
 
-      {picked && (
-        <fieldset>
-          <legend className="mb-3 text-lg font-bold">How bad is {name ? `the ${name.toLowerCase()}` : "it"}?</legend>
-          <div className="grid grid-cols-3 gap-2">
-            {SEVERITIES.map((v) => (
-              <Choice key={v} className={severityClass} type="radio" name="sideEffectSeverity" value={v} defaultChecked={initialSeverity === v} required>
-                {v[0].toUpperCase() + v.slice(1)}
-              </Choice>
-            ))}
-          </div>
-        </fieldset>
-      )}
+      {chosen.map((c) => {
+        const name = c === "Other" ? other.trim() : c;
+        return (
+          <fieldset key={c}>
+            <legend className="mb-3 text-lg font-bold">How bad is {name ? `the ${name.toLowerCase()}` : "the other side effect"}?</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {SEVERITIES.map((v) => (
+                <Choice key={v} className={severityClass} type="radio" name={severityField(c)} value={v} defaultChecked={initialSeverity(c) === v} required>
+                  {v[0].toUpperCase() + v.slice(1)}
+                </Choice>
+              ))}
+            </div>
+          </fieldset>
+        );
+      })}
     </>
   );
 }

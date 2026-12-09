@@ -7,7 +7,7 @@ import * as s from "@/lib/db/schema";
 // Runs against the Neon test branch (tests/setup.ts). Apply migrations there
 // first with `npm run db:migrate:test`.
 
-const tables = [s.medications, s.schedules, s.doseEvents, s.doseSnoozes, s.userSettings, s.pushSubscriptions, s.reminderLog];
+const tables = [s.medications, s.schedules, s.doseEvents, s.sideEffects, s.doseSnoozes, s.userSettings, s.pushSubscriptions, s.reminderLog];
 const at = new Date("2026-11-01T13:00:00Z");
 
 async function createUserWithData(id: string) {
@@ -21,6 +21,7 @@ async function createUserWithData(id: string) {
       id: scheduleId, userId: id, medicationId, timezone: "America/Toronto", kind: "daily", timeOfDay: "08:00", quantity: 1, startDate: "2026-10-01",
     }),
     db.insert(s.doseEvents).values({ userId: id, scheduleId, scheduledFor: at, status: "taken", takenAt: at }),
+    db.insert(s.sideEffects).values({ userId: id, scheduleId, scheduledFor: at, name: "Nausea", severity: "mild" }),
     db.insert(s.doseSnoozes).values({ userId: id, scheduleId, scheduledFor: at, snoozedUntil: at }),
     db.insert(s.reminderLog).values({ userId: id, scheduleId, scheduledFor: at, kind: "due" }),
     db.insert(s.pushSubscriptions).values({ userId: id, endpoint: `https://push.test/${id}`, p256dh: "k", auth: "a" }),

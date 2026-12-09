@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import type { doseEvents, medications, schedules } from "@/lib/db/schema";
+import type { doseEvents, medications, schedules, sideEffects } from "@/lib/db/schema";
 
 // Synthetic patient data: 4 medications and 30 days of history. Shared by
 // scripts/seed.ts and "Try the demo". Pure: ids and "now" come in, rows go out.
@@ -33,6 +33,7 @@ export type DemoHistory = {
   medications: (typeof medications.$inferInsert)[];
   schedules: (typeof schedules.$inferInsert)[];
   doseEvents: (typeof doseEvents.$inferInsert)[];
+  sideEffects: (typeof sideEffects.$inferInsert)[];
 };
 
 export function buildDemoHistory(userId: string, tz: string, nowMs: number, newId: () => string = () => crypto.randomUUID()): DemoHistory {
@@ -42,7 +43,7 @@ export function buildDemoHistory(userId: string, tz: string, nowMs: number, newI
   const day = (offset: number) => new TZDate(now.getFullYear(), now.getMonth(), now.getDate() - offset, tz);
   const start = day(DAYS);
   const startDate = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
-  const out: DemoHistory = { medications: [], schedules: [], doseEvents: [] };
+  const out: DemoHistory = { medications: [], schedules: [], doseEvents: [], sideEffects: [] };
 
   for (const med of MEDS) {
     const medicationId = newId();
@@ -83,11 +84,11 @@ export function buildDemoHistory(userId: string, tz: string, nowMs: number, newI
         const roll = random();
         if (roll < 0.85) {
           const lateMin = Math.floor(random() * 45);
-          // A few synthetic side effects so Insights and the report have something to show; reuses
-          // `roll` so the rest of the seeded history stays the same.
-          const sideEffect =
-            roll < 0.03 ? { sideEffect: roll < 0.01 ? "Nausea" : "Dizziness", sideEffectSeverity: roll < 0.005 ? ("moderate" as const) : ("mild" as const) } : {};
-          out.doseEvents.push({ userId, scheduleId, scheduledFor, status: "taken", takenAt: new Date(scheduledFor.getTime() + lateMin * 60_000), ...sideEffect });
+          out.doseEvents.push({ userId, scheduleId, scheduledFor, status: "taken", takenAt: new Date(scheduledFor.getTime() + lateMin * 60_000) });
+          // A few synthetic side effects (one dose with two) so Insights and the report have
+          // something to show; reuses `roll` so the rest of the seeded history stays the same.
+          if (roll < 0.03) out.sideEffects.push({ userId, scheduleId, scheduledFor, name: "Dizziness", severity: roll < 0.005 ? "moderate" : "mild" });
+          if (roll < 0.01) out.sideEffects.push({ userId, scheduleId, scheduledFor, name: "Nausea", severity: "mild" });
         } else if (roll < 0.92) {
           out.doseEvents.push({
             userId,

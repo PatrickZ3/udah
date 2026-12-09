@@ -130,26 +130,54 @@ describe("dose actions", () => {
     expect(row).toMatchObject({ status: "skipped", skipReason: "Ran out", takenAt: null });
   });
 
-  it("records one side effect and a note with the dose; one-tap Taken keeps them, an empty pick clears them", async () => {
+  it("records several side effects and a note; one-tap Taken keeps them, Remove deletes them", async () => {
     const { scheduleId } = await userWithSchedule("a");
     const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
     as("a");
     const taken = { status: "taken", when: "scheduled" };
-    expect(await logDose(id, {}, form({ ...taken, sideEffect: "Dizziness" }))).toEqual({ error: "Choose how bad it was" });
-    expect(await logDose(id, {}, form({ ...taken, sideEffect: "Other", sideEffectOther: " ", sideEffectSeverity: "mild" }))).toEqual({
-      error: "Describe the side effect",
+    const effects = async () => (await db.select({ name: s.sideEffects.name, severity: s.sideEffects.severity }).from(s.sideEffects)).sort((x, y) => x.name.localeCompare(y.name));
+
+    // Every picked symptom needs its own severity; "Other" needs words and can't repeat a chip.
+    expect(await logDose(id, {}, form({ ...taken, sideEffect: ["Dizziness", "Nausea"], "severity:Dizziness": "mild" }))).toEqual({ error: "Choose how bad the nausea was" });
+    expect(await logDose(id, {}, form({ ...taken, sideEffect: ["Other"], sideEffectOther: " ", "severity:Other": "mild" }))).toEqual({ error: "Describe the side effect" });
+    expect(await logDose(id, {}, form({ ...taken, sideEffect: ["Dizziness", "Other"], sideEffectOther: "dizziness", "severity:Dizziness": "mild", "severity:Other": "mild" }))).toEqual({
+      error: "dizziness is already picked",
     });
+    expect(await logDose(id, {}, form({ ...taken, sideEffect: ["Itching"], "severity:Itching": "mild" }))).toHaveProperty("error");
     expect(await db.$count(s.doseEvents)).toBe(0);
 
-    await logDose(id, {}, form({ ...taken, sideEffect: "Other", sideEffectOther: " Rash ", sideEffectSeverity: "moderate", note: "After lunch" }));
-    expect((await db.select().from(s.doseEvents))[0]).toMatchObject({ sideEffect: "Rash", sideEffectSeverity: "moderate", note: "After lunch" });
+    await logDose(id, {}, form({
+      ...taken,
+      sideEffect: ["Dizziness", "Other"],
+      sideEffectOther: " Rash ",
+      "severity:Dizziness": "mild",
+      "severity:Other": "moderate",
+      note: "After lunch",
+    }));
+    expect(await effects()).toEqual([{ name: "Dizziness", severity: "mild" }, { name: "Rash", severity: "moderate" }]);
+    expect((await db.select().from(s.doseEvents))[0].note).toBe("After lunch");
 
     await takeNow(id);
-    expect((await db.select().from(s.doseEvents))[0]).toMatchObject({ sideEffect: "Rash", note: "After lunch" });
+    expect(await effects()).toHaveLength(2);
+    expect((await db.select().from(s.doseEvents))[0].note).toBe("After lunch");
 
-    // A severity left over without a side effect is dropped, not stored.
-    await logDose(id, {}, form({ ...taken, sideEffectSeverity: "mild" }));
-    expect((await db.select().from(s.doseEvents))[0]).toMatchObject({ sideEffect: null, sideEffectSeverity: null, note: null });
+    // Saving again replaces the set; a leftover severity without its chip is ignored.
+    await logDose(id, {}, form({ ...taken, sideEffect: ["Nausea"], "severity:Nausea": "severe", "severity:Dizziness": "mild" }));
+    expect(await effects()).toEqual([{ name: "Nausea", severity: "severe" }]);
+
+    await clearDose(id);
+    expect(await db.$count(s.sideEffects)).toBe(0);
+  });
+
+  it("A cannot see B's side effects in their dose list", async () => {
+    const b = await userWithSchedule("b");
+    as("b");
+    const id = occurrenceId({ scheduleId: b.scheduleId, scheduledFor: yesterday8am() });
+    await logDose(id, {}, form({ status: "taken", when: "scheduled", sideEffect: ["Headache"], "severity:Headache": "mild" }));
+    const { getDoseEvents } = await import("@/lib/queries");
+    const day = { from: new Date(yesterday8am().getTime() - 86_400_000), to: new Date() };
+    expect(await getDoseEvents("a", day.from, day.to)).toEqual([]);
+    expect((await getDoseEvents("b", day.from, day.to))[0].sideEffects).toEqual([{ name: "Headache", severity: "mild" }]);
   });
 
   it("snooze writes a snooze, never a dose event", async () => {
@@ -445,13 +473,14 @@ describe("delete my account", () => {
     const scheduledFor = yesterday8am();
     await db.batch([
       db.insert(s.doseEvents).values({ userId: id, scheduleId, scheduledFor, status: "taken", takenAt: scheduledFor }),
+      db.insert(s.sideEffects).values({ userId: id, scheduleId, scheduledFor, name: "Nausea", severity: "mild" }),
       db.insert(s.doseSnoozes).values({ userId: id, scheduleId, scheduledFor, snoozedUntil: scheduledFor }),
       db.insert(s.reminderLog).values({ userId: id, scheduleId, scheduledFor, kind: "due" }),
       db.insert(s.pushSubscriptions).values({ userId: id, endpoint: `https://push.test/${id}`, p256dh: "k", auth: "a" }),
     ]);
   }
 
-  const tables = [s.userSettings, s.medications, s.schedules, s.doseEvents, s.doseSnoozes, s.reminderLog, s.pushSubscriptions];
+  const tables = [s.userSettings, s.medications, s.schedules, s.doseEvents, s.sideEffects, s.doseSnoozes, s.reminderLog, s.pushSubscriptions];
   const ownerIds = async () => [
     (await db.select({ id: s.user.id }).from(s.user)).map((r) => r.id).sort(),
     ...(await Promise.all(tables.map(async (t) => (await db.select({ id: t.userId }).from(t)).map((r) => r.id).sort()))),

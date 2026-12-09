@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { NotFoundError } from "@/lib/access";
 import { db } from "@/lib/db/client";
-import { doseEvents, doseSnoozes, medications, pushSubscriptions, schedules, userSettings } from "@/lib/db/schema";
+import { doseEvents, doseSnoozes, medications, pushSubscriptions, schedules, sideEffects, userSettings } from "@/lib/db/schema";
 import { unitsLeft } from "@/lib/supply";
 
 // Uncached reads for Server Components (core rule 12: never cache per-user health data).
@@ -55,19 +55,20 @@ export const currentSchedules = (med: MedicationWithSchedules) => med.schedules.
 export const activeSchedules = (med: MedicationWithSchedules, todayKey: string) =>
   currentSchedules(med).filter((s) => s.endDate === null || s.endDate >= todayKey);
 
+/** Dose records in [from, to), each with its side effects (decision U). */
 export async function getDoseEvents(userId: string, from: Date, to: Date, scheduleIds?: string[]) {
   if (scheduleIds?.length === 0) return [];
-  return db
-    .select()
-    .from(doseEvents)
-    .where(
-      and(
-        eq(doseEvents.userId, userId),
-        gte(doseEvents.scheduledFor, from),
-        lt(doseEvents.scheduledFor, to),
-        scheduleIds ? inArray(doseEvents.scheduleId, scheduleIds) : undefined,
-      ),
-    );
+  const inRange = <T extends typeof doseEvents | typeof sideEffects>(t: T) =>
+    and(eq(t.userId, userId), gte(t.scheduledFor, from), lt(t.scheduledFor, to), scheduleIds ? inArray(t.scheduleId, scheduleIds) : undefined);
+  const [events, effects] = await Promise.all([
+    db.select().from(doseEvents).where(inRange(doseEvents)),
+    db.select().from(sideEffects).where(inRange(sideEffects)).orderBy(asc(sideEffects.createdAt), asc(sideEffects.name)),
+  ]);
+  const byDose = Map.groupBy(effects, (e) => `${e.scheduleId}@${e.scheduledFor.getTime()}`);
+  return events.map((e) => ({
+    ...e,
+    sideEffects: (byDose.get(`${e.scheduleId}@${e.scheduledFor.getTime()}`) ?? []).map(({ name, severity }) => ({ name, severity })),
+  }));
 }
 
 export async function getActiveSnoozes(userId: string, now: Date) {

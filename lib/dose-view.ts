@@ -1,12 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { NotFoundError } from "@/lib/access";
 import { db } from "@/lib/db/client";
-import { doseEvents, doseSnoozes } from "@/lib/db/schema";
+import { doseEvents, doseSnoozes, sideEffects } from "@/lib/db/schema";
 import { toLocalInput } from "@/lib/format";
 import { loadOccurrence } from "@/lib/occurrence";
 import { getSettings } from "@/lib/queries";
 import { firstVersion } from "@/lib/schedule/expand";
 import { canLogAt, doseStatus, type DoseStatus } from "@/lib/schedule/status";
+import type { SideEffectInput } from "@/lib/validation/dose";
 
 /** Everything the dose modal shows, as plain props (no DB types), so any UI can render it. */
 export type DoseView = {
@@ -28,8 +29,7 @@ export type DoseView = {
     initialTakenAt: string;
     nowLocal: string;
     scheduledLocal: string;
-    initialSideEffect: string | null;
-    initialSeverity: "mild" | "moderate" | "severe" | null;
+    initialSideEffects: SideEffectInput[];
     initialNote: string | null;
   };
 };
@@ -48,13 +48,17 @@ export async function loadDoseView(user: { id: string; timezone: string }, occur
     throw e;
   }
   const { schedule, scheduledFor, beforeStart } = occurrence;
-  const [settings, event, snooze] = await Promise.all([
+  const [settings, event, snooze, effects] = await Promise.all([
     getSettings(user.id),
     db.query.doseEvents.findFirst({
       where: and(eq(doseEvents.userId, user.id), eq(doseEvents.scheduleId, schedule.id), eq(doseEvents.scheduledFor, scheduledFor)),
     }),
     db.query.doseSnoozes.findFirst({
       where: and(eq(doseSnoozes.userId, user.id), eq(doseSnoozes.scheduleId, schedule.id), eq(doseSnoozes.scheduledFor, scheduledFor)),
+    }),
+    db.query.sideEffects.findMany({
+      columns: { name: true, severity: true },
+      where: and(eq(sideEffects.userId, user.id), eq(sideEffects.scheduleId, schedule.id), eq(sideEffects.scheduledFor, scheduledFor)),
     }),
   ]);
   const now = new Date();
@@ -80,8 +84,7 @@ export async function loadDoseView(user: { id: string; timezone: string }, occur
       initialTakenAt: toLocalInput(event?.takenAt ?? (preset.when === "scheduled" ? scheduledFor : now), tz),
       nowLocal: toLocalInput(now, tz),
       scheduledLocal: toLocalInput(scheduledFor, tz),
-      initialSideEffect: event?.sideEffect ?? null,
-      initialSeverity: event?.sideEffectSeverity ?? null,
+      initialSideEffects: effects,
       initialNote: event?.note ?? null,
     },
   };

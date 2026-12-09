@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   numeric,
@@ -202,7 +203,8 @@ export const doseEvents = pgTable(
     status: doseStatus("status").notNull(),
     takenAt: timestamptz("taken_at"), // what the user reports; null when skipped
     skipReason: text("skip_reason"),
-    // One self-reported side effect per dose (decision T): what the user typed or picked, never diagnosed.
+    // Deprecated (decision U): side effects moved to `side_effects`. Nothing reads or writes these;
+    // they're dropped in a later migration, once production no longer runs code that uses them.
     sideEffect: text("side_effect"),
     sideEffectSeverity: sideEffectSeverity("side_effect_severity"),
     note: text("note"), // "Note for your doctor", with or without a side effect
@@ -217,6 +219,27 @@ export const doseEvents = pgTable(
     index("dose_events_user_scheduled_idx").on(t.userId, t.scheduledFor),
     check("dose_events_taken_at", sql`(${t.status} = 'taken') = (${t.takenAt} is not null)`),
     check("dose_events_side_effect_severity", sql`(${t.sideEffect} is null) = (${t.sideEffectSeverity} is null)`),
+  ],
+);
+
+/**
+ * Self-reported side effects of one dose (decision U): one row per symptom, never diagnosed.
+ * Hangs off the dose record, so Undo / Remove this record deletes them with it.
+ */
+export const sideEffects = pgTable(
+  "side_effects",
+  {
+    userId: userId(),
+    scheduleId: uuid("schedule_id").notNull(),
+    scheduledFor: timestamptz("scheduled_for").notNull(),
+    name: text("name").notNull(), // a preset chip or the user's own words
+    severity: sideEffectSeverity("severity").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.scheduleId, t.scheduledFor, t.name] }),
+    foreignKey({ name: "side_effects_dose_fk", columns: [t.scheduleId, t.scheduledFor], foreignColumns: [doseEvents.scheduleId, doseEvents.scheduledFor] }).onDelete("cascade"),
+    index("side_effects_user_scheduled_idx").on(t.userId, t.scheduledFor),
   ],
 );
 
