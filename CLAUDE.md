@@ -39,7 +39,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 
 **Outside the repo** (last checked 2026-12-09)
 
-- [x] Neon `main` (production) migrated through `0008_drop_demo_signups` (2026-12-09). [ ] `0009_side_effects` (dev + test done) must be applied to `main` before the side-effect log ships. Every new migration must be applied to `main` before its code ships (`docs/deployment.md`); bump this line when it is.
+- [x] Neon `main` (production) migrated through `0009_side_effects` (2026-12-09). Every new migration must be applied to `main` before its code ships (`docs/deployment.md`); bump this line when it is.
 - [x] Vercel project live at https://udah-plum.vercel.app (production branch `main`). Production env vars set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `VAPID_*` (4), `REMINDER_TOKEN_SECRET`, `QSTASH_CURRENT/NEXT_SIGNING_KEY`.
 - [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
