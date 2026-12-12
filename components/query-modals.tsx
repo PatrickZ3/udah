@@ -1,3 +1,5 @@
+import { Camera } from "lucide-react";
+import Link from "next/link";
 import { createMedication, updateMedication } from "@/actions/medications";
 import { DoseSheet } from "@/components/dose-sheet";
 import { DrugDetails } from "@/components/drug-details";
@@ -5,8 +7,10 @@ import { MedicationDetail } from "@/components/medication-detail";
 import { MedicationForm } from "@/components/medication-form";
 import { UrlModal } from "@/components/modal";
 import { RefillSheet } from "@/components/refill-sheet";
+import { buttonVariants } from "@/components/ui/button";
 import { NotFoundError, requireUser } from "@/lib/access";
 import { loadDoseView } from "@/lib/dose-view";
+import { dinSchema, getDrugInfo, toFormFill, type FormFill } from "@/lib/drugs/dpd";
 import { medLabel } from "@/lib/format";
 import { editMedicationDefaults, newMedicationDefaults } from "@/lib/medication-defaults";
 import { getMedication, getUnitsLeft } from "@/lib/queries";
@@ -85,10 +89,28 @@ export async function QueryModals({ searchParams }: { searchParams: Search }) {
 
   // ?start= prefills the start date (an empty past day links here); future or bad values fall back to today.
   const start = pickDateKey(one(q.start), localDateKey(new Date(), user.timezone));
+  // ?din= comes from the scan confirm screen; if Health Canada fails, the form just starts blank.
+  const din = one(q.din);
+  const info = din && dinSchema.safeParse(din).success ? await getDrugInfo(din).catch(() => null) : null;
   return (
-    <UrlModal key="add" param="add" extra={["start"]} title="Add medication">
+    <UrlModal key={`add-${info?.din ?? ""}`} param="add" extra={["start", "din"]} title="Add medication">
+      {!info && (
+        <Link href="/medications/scan" className={buttonVariants({ variant: "outline", size: "lg" })}>
+          <Camera aria-hidden="true" /> Scan the label
+        </Link>
+      )}
       {/* On success createMedication redirects to the new medication's modal. */}
-      <MedicationForm action={createMedication} submitLabel="Add medication" showSupply inModal lookup defaults={newMedicationDefaults(user.timezone, start)} />
+      <MedicationForm
+        action={createMedication}
+        submitLabel="Add medication"
+        showSupply
+        inModal
+        lookup
+        defaults={{ ...newMedicationDefaults(user.timezone, start), ...(info && fillDefaults(toFormFill(info))) }}
+      />
     </UrlModal>
   );
 }
+
+// Keep the blank form's unit when Health Canada's form doesn't map to one.
+const fillDefaults = ({ unit, ...rest }: FormFill) => (unit ? { ...rest, unit } : rest);
