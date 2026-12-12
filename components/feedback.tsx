@@ -56,7 +56,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     <FeedbackContext.Provider value={{ showToast, recentlyTaken, markRecentlyTaken, forgetTaken }}>
       {children}
       {/* Always mounted so screen readers announce new messages (role="status"). */}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-5 md:bottom-8">
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[max(6.5rem,calc(5rem+env(safe-area-inset-bottom)))] z-50 flex justify-center px-5 md:bottom-8">
         {toast && <Toast key={toast.id} toast={toast} onDone={hideToast} />}
       </div>
     </FeedbackContext.Provider>
