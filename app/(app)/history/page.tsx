@@ -13,11 +13,11 @@ import { getDoseEvents, getSettings, listMedications } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { addDays, addMonths, buildDoseItems, isUntracked, pickMonthKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
 import { Loading } from "@/components/loading";
+import { one } from "@/lib/utils";
 
 export const metadata = { title: "History · Udah?" };
 
 type Search = PageProps<"/history">["searchParams"];
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const utcFormat = (key: string, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...opts }).format(new Date(`${key}T00:00:00Z`));
 
 export default function HistoryPage({ searchParams }: PageProps<"/history">) {

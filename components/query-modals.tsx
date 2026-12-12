@@ -16,9 +16,9 @@ import { editMedicationDefaults, newMedicationDefaults } from "@/lib/medication-
 import { getMedication, getUnitsLeft } from "@/lib/queries";
 import { localDateKey } from "@/lib/schedule/expand";
 import { pickDateKey } from "@/lib/schedule/items";
+import { one } from "@/lib/utils";
 
 type Search = Promise<Record<string, string | string[] | undefined>>;
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
  * Every sub-screen is a modal driven by the URL, so links, Back and deep links work

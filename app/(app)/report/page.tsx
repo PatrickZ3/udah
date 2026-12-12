@@ -24,13 +24,12 @@ import {
 } from "@/lib/report";
 import { localDateKey } from "@/lib/schedule/expand";
 import { addDays } from "@/lib/schedule/items";
-import { cn } from "@/lib/utils";
+import { cn, one } from "@/lib/utils";
 import { Loading } from "@/components/loading";
 
 export const metadata = { title: "Doctor report · Udah?" };
 
 const TAB_ORDER: ReportPeriod["preset"][] = [...REPORT_PRESETS, "custom"];
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const card = "flex flex-col gap-4 rounded-card border border-border bg-surface p-5";
 
 export default function ReportPage({ searchParams }: PageProps<"/report">) {

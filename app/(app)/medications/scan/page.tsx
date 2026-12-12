@@ -9,11 +9,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireUser } from "@/lib/access";
 import { dinSchema, getDrugInfo, type DrugInfo } from "@/lib/drugs/dpd";
+import { one } from "@/lib/utils";
 
 export const metadata = { title: "Scan the DIN · Udah?" };
 
 type Search = PageProps<"/medications/scan">["searchParams"];
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const card = "rounded-card border border-border bg-surface p-5";
 
 /** Scan the DIN (F15): the camera, or with ?din= the "Is this your medication?" check. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findDin, lineCrop, looksLikeDinLine, readLines } from "@/lib/scan/din";
+import { findDin, lineCrop, looksLikeDinLine, readLines, zoomLines } from "@/lib/scan/din";
 
 describe("findDin", () => {
   it("reads the number after DIN", () => {
@@ -51,6 +51,13 @@ describe("looksLikeDinLine", () => {
     expect(looksLikeDinLine("Itchy, runny nose")).toBe(false);
     expect(looksLikeDinLine("25 mg")).toBe(false);
     expect(looksLikeDinLine("DINNER")).toBe(false);
+  });
+});
+
+describe("zoomLines", () => {
+  it("puts the DIN line first so number-heavy boxes can't push it past the limit", () => {
+    const lines = ["LOT 20261201", "EXP 2028-06", "Tel 416-555-1234", "Plain text", "DlN 02295288"].map((text) => ({ text }));
+    expect(zoomLines(lines, 2).map((l) => l.text)).toEqual(["DlN 02295288", "LOT 20261201"]);
   });
 });
 
