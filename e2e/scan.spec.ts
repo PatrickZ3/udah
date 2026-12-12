@@ -17,8 +17,8 @@ async function expectNoAxeViolations(page: Page) {
   expect(violations.map((v) => v.id)).toEqual([]);
 }
 
-/** Replace the camera with a white "label" that has `text` across the middle. */
-async function fakeCamera(page: Page, text: string) {
+/** Replace the camera with a white "label" showing `lines`, one under another. */
+async function fakeCamera(page: Page, lines: string[]) {
   await page.addInitScript((label) => {
     navigator.mediaDevices.getUserMedia = async () => {
       const c = document.createElement("canvas");
@@ -30,13 +30,13 @@ async function fakeCamera(page: Page, text: string) {
         g.fillRect(0, 0, c.width, c.height);
         g.fillStyle = "#000";
         g.font = "bold 72px monospace";
-        g.fillText(label, 120, 500);
+        label.forEach((t, i) => g.fillText(t, 120, 300 + i * 160));
       };
       draw();
       setInterval(draw, 100); // a canvas stream only emits frames when the canvas is painted
       return c.captureStream(10);
     };
-  }, text);
+  }, lines);
 }
 
 test("Scan: reads the DIN on device, confirms the product, then fills Add medication", async ({ page, baseURL }) => {
@@ -44,14 +44,25 @@ test("Scan: reads the DIN on device, confirms the product, then fills Add medica
   page.on("request", (r) => {
     if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(baseURL!)) external.push(r.url());
   });
-  await fakeCamera(page, "DIN 02295288");
+  await fakeCamera(page, ["Rx 44173025", "DIN 02295288"]);
 
   await page.goto("/medications?add=1");
   await page.getByRole("dialog").getByRole("link", { name: "Scan the label" }).click();
-  await expect(page.getByText(/Fit the DIN inside the box/)).toBeVisible();
+  await expect(page.getByText(/Then tap the button/)).toBeVisible();
+  await page.getByText(/Where.s the DIN\?/).click();
+  await expect(page.getByText(/Look for .DIN. and 8 digits/)).toBeVisible();
   await expectNoAxeViolations(page);
 
   await page.getByRole("button", { name: "Take photo" }).click();
+  // Both numbers are offered; the one after "DIN" is picked, and the user can switch.
+  const found = page.getByRole("group", { name: "Numbers found on the label" });
+  await expect(found.getByRole("button", { name: "02295288" })).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
+  await expect(page.getByText(/DIN found\. Wrong number\?/)).toBeVisible();
+  await expectNoAxeViolations(page);
+  await found.getByRole("button", { name: "44173025" }).click();
+  await expect(page.getByRole("button", { name: "Use DIN 44173025" })).toBeVisible();
+  await found.getByRole("button", { name: "02295288" }).click();
+  await page.getByRole("button", { name: "Use DIN 02295288" }).click();
   await page.waitForURL(/\/medications\/scan\?din=02295288/, { timeout: 60_000 });
   // OCR files come from our own origin, never a CDN.
   expect(external).toEqual([]);
@@ -68,12 +79,15 @@ test("Scan: reads the DIN on device, confirms the product, then fills Add medica
   await expect(add.getByLabel(/^DIN/)).toHaveValue("02295288");
 });
 
-test("Scan: no DIN in view says so and keeps the camera open", async ({ page }) => {
-  await fakeCamera(page, "Take one tablet daily");
+test("Scan: no DIN in view says so, and Retake goes back to the camera", async ({ page }) => {
+  await fakeCamera(page, ["Take one tablet daily"]);
   await page.goto("/medications/scan");
-  await expect(page.getByText(/Fit the DIN inside the box/)).toBeVisible();
+  await expect(page.getByText(/Then tap the button/)).toBeVisible();
   await page.getByRole("button", { name: "Take photo" }).click();
   await expect(page.getByText(/Couldn't find a DIN/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: /^Use DIN/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Retake" }).click();
+  await expect(page.getByRole("button", { name: "Take photo" })).toBeEnabled();
   await expect(page).toHaveURL(/\/medications\/scan$/);
 });
 

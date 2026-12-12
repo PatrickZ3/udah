@@ -15,3 +15,16 @@ export function findDin(text: string): string | null {
   const lone = new Set(text.match(/(?<![\d-])\d{8}(?![\d-])/g) ?? []);
   return lone.size === 1 ? [...lone][0] : null;
 }
+
+export type Box = { x0: number; y0: number; x1: number; y1: number };
+export type ReadLine = { text: string; bbox: Box; din: string | null };
+
+/**
+ * Lines OCR found (for highlighting), each with the 8-digit number it holds, and the
+ * best guess for the DIN. The guess reads the whole text, so "DIN" on one line and
+ * the digits on the next still match.
+ */
+export function readLines(lines: { text: string; bbox: Box }[]): { lines: ReadLine[]; best: string | null } {
+  const read = lines.filter((l) => l.text.trim()).map((l) => ({ text: l.text.trim(), bbox: l.bbox, din: findDin(l.text) }));
+  return { lines: read, best: findDin(read.map((l) => l.text).join("\n")) };
+}
