@@ -50,7 +50,9 @@ for (const size of WIDTHS) {
     const nav = page.getByRole("navigation", { name: "Main" });
     const navBox = (await nav.boundingBox())!;
     if (size.width < 768) {
-      expect(navBox.width, "phone: bottom bar spans the width").toBe(size.width);
+      // Floating pill (PR #27): inset a little from each edge, never wider than the screen.
+      expect(navBox.width, "phone: floating bar nearly spans the width").toBeGreaterThanOrEqual(size.width - 32);
+      expect(navBox.x + navBox.width).toBeLessThanOrEqual(size.width);
     } else if (size.width < 1024) {
       expect(navBox.width, "tablet: icon rail").toBeLessThanOrEqual(96);
       expect(navBox.height).toBeGreaterThanOrEqual(size.height - 1);
@@ -119,7 +121,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) 
 
     // Refill too.
     await page.getByRole("dialog").getByRole("link", { name: "I refilled it" }).click();
-    await expect(page.getByRole("dialog").getByLabel(/How many .* do you have now\?/)).toBeVisible();
+    await expect(page.getByRole("dialog").getByLabel(/How many .* (did you get|do you have now)\?/)).toBeVisible();
     await page.screenshot({ path: `e2e/screens/refill-modal-${size.width}.png` });
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 

@@ -43,8 +43,8 @@ export function DoseSheet({ view }: { view: DoseView | null }) {
           <p className="text-ink-muted">
             Scheduled {sameDay ? "" : `${formatDay(view.scheduledFor, tz)}, `}
             {formatTime(view.scheduledFor, tz)} · {formatQuantity(view.quantity, view.medication.unit)}
-            {view.medication.instructions && ` ${view.medication.instructions}`}
           </p>
+          {view.medication.instructions && <p className="break-words">Directions: {view.medication.instructions}</p>}
           <p className="flex flex-wrap items-center gap-2">
             {view.startedOn && !view.event ? (
               <span className="text-ink-muted">Before you started tracking · not counted</span>

@@ -46,7 +46,7 @@ vi.mock("next/navigation", () => ({
 const { takeNow, logDose, snoozeDose, clearDose } = await import("@/actions/doses");
 const { setSoundEnabled, saveReminderSettings, setTimezone, deleteAccount } = await import("@/actions/settings");
 const { savePushSubscription, removePushDevice, sendTestReminder } = await import("@/actions/push");
-const { createMedication, updateMedication } = await import("@/actions/medications");
+const { createMedication, updateMedication, setSupplyCount } = await import("@/actions/medications");
 
 const as = (id: string) => (session.user = { id, timezone: "America/Toronto" });
 
@@ -341,6 +341,38 @@ describe("first medication", () => {
     as("a");
     const fd = form({ name: "First", unit: "tablet", kind: "daily", times: ["08:00"], quantity: "1", startDate: "2026-01-01", endDate: "" });
     await expect(createMedication({}, fd)).rejects.toThrow("REDIRECT /reminders?first=1");
+  });
+});
+
+describe("supply", () => {
+  const form = (fields: Record<string, string>) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    return fd;
+  };
+
+  it("'I got more' adds to what's left after taken doses; a recount replaces it", async () => {
+    as("a");
+    const { medicationId, scheduleId } = await userWithSchedule("a");
+    await setSupplyCount(medicationId, {}, form({ supplyCount: "10", mode: "set" }));
+    await db.insert(s.doseEvents).values({ userId: "a", scheduleId, scheduledFor: yesterday8am(), status: "taken", takenAt: new Date() });
+
+    expect(await setSupplyCount(medicationId, {}, form({ supplyCount: "30", mode: "add" }))).toEqual({ saved: true, count: 39 });
+    expect(await setSupplyCount(medicationId, {}, form({ supplyCount: "12", mode: "set" }))).toEqual({ saved: true, count: 12 });
+    expect((await getMedication("a", medicationId)).supplyCount).toBe(12);
+  });
+
+  it("'I got more' needs more than 0", async () => {
+    as("a");
+    const { medicationId } = await userWithSchedule("a");
+    expect(await setSupplyCount(medicationId, {}, form({ supplyCount: "0", mode: "add" }))).toEqual({ error: "Enter how many you got" });
+  });
+
+  it("can't change another user's supply", async () => {
+    const { medicationId } = await userWithSchedule("b");
+    as("a");
+    await userWithSchedule("a");
+    await expect(setSupplyCount(medicationId, {}, form({ supplyCount: "5", mode: "add" }))).rejects.toThrow();
   });
 });
 

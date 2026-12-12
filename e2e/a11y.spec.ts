@@ -114,12 +114,16 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, {
       await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
       await page.getByRole("dialog").getByRole("link", { name: "I refilled it" }).click();
-      await expect(page.getByRole("dialog").getByLabel(/How many .* do you have now\?/)).toBeVisible();
+      await expect(page.getByRole("dialog").getByLabel(/How many .* (did you get|do you have now)\?/)).toBeVisible();
       await expectAccessible(page, "Refill");
 
       await page.goto("/settings");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expectAccessible(page, "Settings");
+
+      await page.goto("/medications?drug=02295288"); // the seeded Atorvastatin's DIN; Health Canada is called live
+      await expect(page.getByRole("dialog").getByRole("heading", { name: /ATORVASTATIN/ })).toBeVisible();
+      await expectAccessible(page, "Drug details");
 
       await page.goto("/reminders");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

@@ -34,14 +34,14 @@ Check this first when asked "what's next". Update it in the same commit as each 
 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
 - V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [x] doctor report PDF (PR #21) · [x] slide animation when switching Insights ranges (PR #22)
-- V2: [ ] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
+- V2: [x] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
 - V3: [ ] pharmacies near you
 
-**Outside the repo** (last checked 2026-12-09)
+**Outside the repo** (last checked 2026-12-12)
 
 - [x] Neon `main` (production) migrated through `0013_drop_old_side_effect_cols` (2026-12-09). Every new migration that adds something must be applied to `main` before its code ships, and one that drops something after (`docs/deployment.md`); bump this line when it is.
 - [x] Vercel project live at https://udah-plum.vercel.app (production branch `main`). Production env vars set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `VAPID_*` (4), `REMINDER_TOKEN_SECRET`, `QSTASH_CURRENT/NEXT_SIGNING_KEY`.
-- [ ] Vercel **Preview** env vars: not set (Preview builds fail until they are; production unaffected).
+- [x] Vercel **Preview** env vars set (2026-12-12).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
 - [x] Neon `main` password reset after it was pasted in chat (2026-12-08); Vercel `DATABASE_URL` updated.
 - [x] Step 13 live (PR #12, 2026-12-09): `CRON_SECRET` set on Production, "Try the demo" works.
@@ -73,7 +73,9 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - Slide animations done: the Insights range slides in from the tab's side (`components/range-slide.tsx`, replacing the fade + growing bars), the range / report-period pill and Today's week-strip day slide, the report slides on a tab change, and a main-nav click slides the new page in once its content has loaded (`lib/nav-slide.ts` + `app/(app)/template.tsx`, which now holds the disclaimer; page fallbacks use `components/loading.tsx`). All `motion-safe:` only; `e2e/slide.spec.ts` checks them with motion allowed. Decision V updated.
 - Phone nav: a floating white pill above the home indicator (current page = tint + thin green ring); five pages fit on one line; Sign out moved to the Settings profile card on phones (sidebar keeps it from md up, `components/sign-out-button.tsx`).
 - 320 px check: `e2e/a11y.spec.ts` also runs at 320 px and fails if any page is wider than the screen; the modal Close button no longer shrinks beside a long title.
-- Next step: V2, drug details from Health Canada DPD (+ auto-fill Add medication).
+- V2 drug details done: `lib/drugs/dpd.ts` (Health Canada DPD client, `"use cache: remote"`, no `drug_info_cache` table), Drug details modal `?drug=<DIN>` (`components/drug-details.tsx`, over the medication modal), name/DIN lookup in Add medication via `GET /api/drugs`, seeded Atorvastatin has a real DIN, `e2e/drugs.spec.ts`. `Modal` closes when Next hides its page. Decision X.
+- Refill offers "I got more" (adds to what's left) or "Count what I have" (decision Y).
+- Next step: V2, scan the DIN.
 
 ## Stack
 
@@ -89,7 +91,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 | PWA / push | hand-written `public/sw.js` (push + click only, no caching; decision N), `web-push` (VAPID) |
 | Scheduler | Upstash QStash: one schedule every 5 min → `/api/cron/reminders` |
 | PDF | `@react-pdf/renderer` |
-| Drug data | Health Canada Drug Product Database API (free, no key), server-side only, cached in `drug_info_cache` |
+| Drug data | Health Canada Drug Product Database API (free, no key), server-side only, cached with `"use cache: remote"` (decision X) |
 | Scanning (stretch) | `tesseract.js` in the browser; camera via `getUserMedia` (HTTPS only) |
 | Maps (stretch) | OpenStreetMap via Overpass API, `leaflet` + `react-leaflet`, keep the © OpenStreetMap attribution |
 | Tests | Vitest, React Testing Library, Playwright |
@@ -119,20 +121,20 @@ Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse
 ```
 app/(auth)/...                 sign-in, sign-up
 app/(app)/page.tsx             Today
-app/(app)/medications          list; details, edit, refill and add are modals (?med=, ?edit=, ?refill=, ?add=1)
+app/(app)/medications          list; details, edit, refill, add and drug details are modals (?med=, ?edit=, ?refill=, ?add=1, ?drug=<DIN>)
 app/(app)/history              History: month calendar (?month=YYYY-MM, ?day= selected day); Today shows any past day via ?date=YYYY-MM-DD
 app/(app)/insights             Insights
 app/(app)/report               Doctor report preview
-app/(app)/drugs/[din]          Drug details (Health Canada data)
 app/(app)/pharmacies           Pharmacies near you (stretch)
 app/(app)/medications/scan     Scan the DIN (stretch)
-components/query-modals.tsx    every URL-driven modal; stacking order dose > edit > refill > med > add
+components/query-modals.tsx    every URL-driven modal; stacking order dose > drug > edit > refill > med > add
 app/(app)/settings             reminders, devices, follow-up timing, quiet hours, missed-after, export / delete my data
 app/api/auth/[...all]          Better Auth
 app/api/cron/reminders         QStash target (verify signature)
 app/api/cron/demo-cleanup      Vercel daily cron (CRON_SECRET): expired demo users + old rate_events
 app/api/doses/quick-log        notification Taken / Snooze (a tap opens /?dose=<occurrenceId>, the dose modal)
 app/api/report/pdf             PDF download
+app/api/drugs                  Health Canada lookup for Add medication (?q= search, ?din= fill)
 public/sw.js, app/manifest.ts  PWA (service worker: push + notification click only)
 app/(app)/reminders            Turn on reminders
 actions/push.ts                save / remove push subscriptions
@@ -145,7 +147,7 @@ lib/schedule/expand.ts, status.ts
 lib/rate-limit.ts              Postgres rate limits (demo, sign-in, sign-up)
 lib/adherence.ts, supply.ts, push.ts, report.ts (+ report-load.ts)
 lib/reminders/dispatch.ts
-lib/drugs/dpd.ts               Health Canada DPD client + cache
+lib/drugs/dpd.ts               Health Canada DPD client, cached with "use cache: remote"
 lib/pharmacies.ts              Overpass query (stretch)
 lib/scan/din.ts                find + clean a DIN in OCR text (stretch)
 lib/validation/*.ts
@@ -156,7 +158,7 @@ tests/, e2e/, docs/
 
 ## Data model
 
-Tables: Better Auth tables (`user` gets a `timezone` IANA field, plus `isAnonymous` + `demo_expires_at` for demo users) · `medications` (optional `din`, `unit`, `supply_count`, `supply_counted_at`) · `schedules` (one row per dose time: recurrence rule, `quantity`, `timezone` of that version, `effective_from`, `effective_to`) · `dose_events` (also holds the doctor `note`) · `side_effects` (one row per symptom of a dose: `name`, `severity`; FK to the dose, cascade) · `dose_snoozes` · `push_subscriptions` · `reminder_log` · `user_settings` · `drug_info_cache` (V2, not created yet; `din`, raw JSON, `fetched_at`; refresh weekly) · `rate_events` (`key` = scope + HMAC of IP/email, `created_at`; demo, sign-in and sign-up limits). Decisions behind these are in `docs/decisions.md`.
+Tables: Better Auth tables (`user` gets a `timezone` IANA field, plus `isAnonymous` + `demo_expires_at` for demo users) · `medications` (optional `din`, `unit`, `supply_count`, `supply_counted_at`) · `schedules` (one row per dose time: recurrence rule, `quantity`, `timezone` of that version, `effective_from`, `effective_to`) · `dose_events` (also holds the doctor `note`) · `side_effects` (one row per symptom of a dose: `name`, `severity`; FK to the dose, cascade) · `dose_snoozes` · `push_subscriptions` · `reminder_log` · `user_settings` · `rate_events` (`key` = scope + HMAC of IP/email, `created_at`; demo, sign-in and sign-up limits). Decisions behind these are in `docs/decisions.md`.
 
 - **Schedules are versioned, never edited in place.** An edit sets `effective_to = now` on the old row and inserts a new one. One exception: logging a dose from before a medication's start, the user may choose to move the first version's start back to that day (decision M). Recurrence types: daily, specific weekdays, every N hours, optional start and end date. No as-needed (PRN) doses in V1.
 - `schedules.quantity` is a decimal (half-tablets are allowed); `medications.unit` is tablet / mL / puff….

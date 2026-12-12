@@ -63,7 +63,14 @@ export async function MedicationDetail({ user, med }: { user: { id: string; time
           )}
         </ul>
         {rules[0]?.kind === "weekdays" && <p className="text-ink-muted">{describeSchedules(rules)}</p>}
-        {med.din && <p className="text-ink-muted">DIN {med.din}</p>}
+        {med.din && (
+          <p className="flex flex-wrap items-center gap-x-3 text-ink-muted">
+            DIN {med.din}
+            <Link href={`${here}&drug=${med.din}`} scroll={false} className="flex min-h-11 items-center font-bold text-primary underline underline-offset-4">
+              Drug details
+            </Link>
+          </p>
+        )}
       </section>
 
       <section aria-label="Supply" className="grid grid-cols-2 gap-2">

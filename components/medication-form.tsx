@@ -1,12 +1,14 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import { useActionState, useState } from "react";
 import type { FormState } from "@/actions/medications";
 import { Choice, choiceClass } from "@/components/choice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useDrugSearch } from "@/hooks/use-drug-search";
+import type { FormFill } from "@/lib/drugs/dpd";
 import { WEEKDAY_NAMES } from "@/lib/format";
 import { INTERVAL_HOURS, UNITS } from "@/lib/validation/medication";
 
@@ -41,6 +43,7 @@ export function MedicationForm({
   submitLabel,
   showSupply,
   inModal = false,
+  lookup = false,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   defaults: MedicationFormDefaults;
@@ -48,30 +51,99 @@ export function MedicationForm({
   showSupply: boolean;
   /** In a modal the sticky Save sits at the sheet's bottom, not above the phone nav. */
   inModal?: boolean;
+  /** Offer Health Canada products while the name is typed (Add medication). */
+  lookup?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [kind, setKind] = useState(defaults.kind);
   const [times, setTimes] = useState(defaults.times);
+  const [name, setName] = useState(defaults.name);
+  const [strength, setStrength] = useState(defaults.strength);
+  const [unit, setUnit] = useState(defaults.unit);
+  const [din, setDin] = useState(defaults.din);
+  // Search only once the user types, and stop after they pick a product or choose to type it themselves.
+  const [searching, setSearching] = useState(false);
+  const [filled, setFilled] = useState<{ fill: FormFill } | { error: string } | null>(null);
+  const search = useDrugSearch(name, lookup && searching);
+
+  async function pick(pickedDin: string) {
+    setSearching(false);
+    setFilled(null);
+    try {
+      const res = await fetch(`/api/drugs?${new URLSearchParams({ din: pickedDin })}`);
+      const body = (await res.json()) as { fill?: FormFill; error?: string };
+      if (!body.fill) return setFilled({ error: body.error ?? "Couldn't load that product. Enter it manually." });
+      setName(body.fill.name);
+      setStrength(body.fill.strength);
+      if (body.fill.unit) setUnit(body.fill.unit);
+      setDin(body.fill.din);
+      setFilled({ fill: body.fill });
+    } catch {
+      setFilled({ error: "Couldn't reach Health Canada. Enter it manually." });
+    }
+  }
 
   return (
     <form action={formAction} className="flex flex-col gap-6">
       <Field id="name" label="Medication name">
-        <Input id="name" name="name" defaultValue={defaults.name} required maxLength={100} autoComplete="off" />
+        <div className="relative">
+          {lookup && <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-muted" aria-hidden="true" />}
+          <Input
+            id="name"
+            name="name"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setSearching(true);
+              setFilled(null);
+            }}
+            required
+            maxLength={100}
+            autoComplete="off"
+            aria-describedby={lookup ? "name-lookup" : undefined}
+            placeholder={lookup ? "Name or DIN on the label" : undefined}
+            className={lookup ? "pl-11" : undefined}
+          />
+        </div>
+        {lookup && (
+          <>
+            <p id="name-lookup" aria-live="polite" className={searching || filled ? "text-ink-muted" : "sr-only"}>
+              {lookupMessage(searching, search.status, search.matches.length, search.error, filled)}
+            </p>
+            {filled && "fill" in filled && (
+              <div className="rounded-card border border-primary/30 bg-primary-soft px-4 py-3">
+                <p className="font-bold break-words">
+                  {[filled.fill.name, filled.fill.strength].filter(Boolean).join(" · ")}
+                </p>
+                <p className="text-ink-muted">Health Canada DIN {filled.fill.din} · selected</p>
+              </div>
+            )}
+            {searching && search.status === "done" && (
+              <ul aria-label="Health Canada products" className="flex flex-col divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">
+                {search.matches.map((m) => (
+                  <li key={m.din}>
+                    <button type="button" onClick={() => pick(m.din)} className="flex min-h-14 w-full flex-col items-start px-4 py-3 text-left hover:bg-primary-soft focus-visible:bg-primary-soft focus-visible:outline-none">
+                      <span className="font-bold">{m.brandName}</span>
+                      <span className="text-ink-muted">
+                        Health Canada DIN {m.din}
+                        {m.company && ` · ${m.company}`}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <button type="button" onClick={() => setSearching(false)} className="min-h-12 w-full px-4 py-3 text-left font-bold text-primary hover:bg-primary-soft focus-visible:bg-primary-soft focus-visible:outline-none">
+                    Can&rsquo;t find it? Enter it manually
+                  </button>
+                </li>
+              </ul>
+            )}
+          </>
+        )}
       </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field id="strength" label="Strength (optional)">
-          <Input id="strength" name="strength" defaultValue={defaults.strength} placeholder="500 mg" maxLength={50} />
-        </Field>
-        <Field id="unit" label="Unit">
-          <select id="unit" name="unit" defaultValue={defaults.unit} className={field}>
-            {UNITS.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
+      <Field id="strength" label="Strength (optional)">
+        <Input id="strength" name="strength" value={strength} onChange={(e) => setStrength(e.target.value)} placeholder="500 mg" maxLength={50} />
+      </Field>
 
       <fieldset>
         <legend className={sectionTitle}>How often?</legend>
@@ -149,6 +221,15 @@ export function MedicationForm({
         <Field id="quantity" label="How many each time">
           <Input id="quantity" name="quantity" type="number" min="0.25" step="0.25" defaultValue={defaults.quantity} required />
         </Field>
+        <Field id="unit" label="Unit">
+          <select id="unit" name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} className={field}>
+            {UNITS.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
+          </select>
+        </Field>
         {showSupply && (
           <Field id="supplyCount" label="Pills on hand">
             <Input id="supplyCount" name="supplyCount" type="number" min="0" step="0.25" placeholder="Optional" />
@@ -168,11 +249,14 @@ export function MedicationForm({
         </p>
       </div>
 
-      <Field id="instructions" label="Notes (optional)">
-        <Input id="instructions" name="instructions" defaultValue={defaults.instructions} maxLength={500} placeholder="with breakfast" />
+      <Field id="instructions" label="Directions from your label (optional)">
+        <Input id="instructions" name="instructions" defaultValue={defaults.instructions} maxLength={500} placeholder="e.g. every 6 hours, with food" aria-describedby="instructions-hint" />
+        <p id="instructions-hint" className="text-ink-muted">
+          Copy them from your pharmacy label or what your doctor told you. Udah? never suggests doses.
+        </p>
       </Field>
       <Field id="din" label="DIN (optional, 8 digits on the label)">
-        <Input id="din" name="din" defaultValue={defaults.din} inputMode="numeric" pattern="\d{8}" maxLength={8} />
+        <Input id="din" name="din" value={din} onChange={(e) => setDin(e.target.value)} inputMode="numeric" pattern="\d{8}" maxLength={8} />
       </Field>
 
       {state.error && (
@@ -191,11 +275,26 @@ export function MedicationForm({
 
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col justify-end gap-2">
       <Label htmlFor={id} className="leading-snug">
         {label}
       </Label>
       {children}
     </div>
   );
+}
+
+function lookupMessage(
+  searching: boolean,
+  status: "idle" | "loading" | "done" | "error",
+  count: number,
+  error: string | undefined,
+  filled: { fill: FormFill } | { error: string } | null,
+) {
+  if (filled) return "error" in filled ? filled.error : "Filled in from Health Canada. Check it matches your label.";
+  if (!searching) return "";
+  if (status === "loading") return "Searching Health Canada…";
+  if (status === "error") return error ?? "Couldn't reach Health Canada. Enter it manually.";
+  if (status === "done") return count === 0 ? "No match in Health Canada's database. Keep typing or enter it manually." : count === 1 ? "1 match from Health Canada." : `${count === 20 ? "First 20" : count} matches from Health Canada.`;
+  return "Type 3 letters to search Health Canada, or enter it yourself.";
 }

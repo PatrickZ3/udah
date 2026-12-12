@@ -9,13 +9,14 @@ const DAYS = 30;
 const SKIP_REASONS = ["Forgot", "Side effects", "Ran out", "Felt unwell", "Other"];
 
 type SeedSchedule = { time: string; weekdays?: number[] };
-type SeedMed = { name: string; strength: string; supply?: number; schedules: SeedSchedule[] };
+type SeedMed = { name: string; strength: string; din?: string; supply?: number; schedules: SeedSchedule[] };
 
 const MEDS: SeedMed[] = [
   { name: "Metformin", strength: "500 mg", supply: 120, schedules: [{ time: "08:00" }, { time: "20:00" }] },
   // Low supply on purpose so the refill alert shows (≈4 left after 30 days).
   { name: "Lisinopril", strength: "10 mg", supply: 30, schedules: [{ time: "08:00" }] },
-  { name: "Atorvastatin", strength: "20 mg", supply: 90, schedules: [{ time: "20:00" }] },
+  // A real, public DIN (APO-ATORVASTATIN 20 mg), so the demo can open Drug details.
+  { name: "Atorvastatin", strength: "20 mg", din: "02295288", supply: 90, schedules: [{ time: "20:00" }] },
   { name: "Vitamin D3", strength: "1000 IU", schedules: [{ time: "09:00", weekdays: [1, 4] }] },
 ];
 
@@ -52,6 +53,7 @@ export function buildDemoHistory(userId: string, tz: string, nowMs: number, newI
       userId,
       name: med.name,
       strength: med.strength,
+      din: med.din ?? null,
       unit: "tablet",
       supplyCount: med.supply ?? null,
       supplyCountedAt: med.supply ? new Date(start.getTime()) : null,

@@ -54,3 +54,8 @@ export function supplyStatus(
   const days = daysLeft(units, dailyUnits(rules));
   return { units, days, refill: needsRefill(days, refillAlertDays) };
 }
+
+/** "I got N more": what's left now (never below 0, since an over-logged count can't be negative stock) plus N. */
+export function addToSupply(left: number | null, added: number): number {
+  return Math.round((Math.max(0, left ?? 0) + added) * 100) / 100;
+}
