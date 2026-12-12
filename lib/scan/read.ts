@@ -1,5 +1,5 @@
 import { PSM, type Worker } from "tesseract.js";
-import { findDin, lineCrop, looksLikeDinLine, readLines, type ReadLine } from "@/lib/scan/din";
+import { findDin, lineCrop, readLines, zoomLines, type ReadLine } from "@/lib/scan/din";
 
 // Pass 1 runs on a copy at most this long; small DINs are re-read from the full-size photo.
 const OVERVIEW_MAX = 2000;
@@ -26,12 +26,12 @@ export async function readDin(
 
   await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, tessedit_char_whitelist: "" });
   const { data } = await worker.recognize(view, {}, { text: true, blocks: true });
-  const found = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines)).filter((l) => looksLikeDinLine(l.text));
+  const found = zoomLines((data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines)), MAX_ZOOMED_LINES);
 
   await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE, tessedit_char_whitelist: "DIN0123456789 " });
   const zoom = document.createElement("canvas");
   const lines: { text: string; bbox: ReadLine["bbox"] }[] = [];
-  for (const line of found.slice(0, MAX_ZOOMED_LINES)) {
+  for (const line of found) {
     const full = { x0: line.bbox.x0 / s, y0: line.bbox.y0 / s, x1: line.bbox.x1 / s, y1: line.bbox.y1 / s };
     const c = lineCrop(full, width, height);
     zoom.width = Math.round(c.w * c.scale);

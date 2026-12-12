@@ -24,13 +24,12 @@ import {
 import { getDoseEvents, getSettings, listMedications } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { addDays, buildDoseItems } from "@/lib/schedule/items";
-import { cn } from "@/lib/utils";
+import { cn, one } from "@/lib/utils";
 import { Loading } from "@/components/loading";
 
 export const metadata = { title: "Insights · Udah?" };
 
 type Search = PageProps<"/insights">["searchParams"];
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const shortDay = (key: string) =>
   new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",

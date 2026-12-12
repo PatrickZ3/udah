@@ -127,8 +127,8 @@ export function DinScanner() {
   }
 
   async function toggleTorch() {
-    await track?.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] }).catch(() => {});
-    setTorch(!torch);
+    // Only flip the state when the phone really switched the light, so aria-pressed stays true.
+    await track?.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] }).then(() => setTorch(!torch), () => {});
   }
 
   const hasTorch = Boolean((track?.getCapabilities?.() as TorchCapabilities | undefined)?.torch);

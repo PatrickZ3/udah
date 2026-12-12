@@ -1,6 +1,8 @@
 // OCR misreads on labels: letters that look like digits.
 const DIGIT_LOOKALIKES: Record<string, string> = { O: "0", o: "0", D: "0", Q: "0", I: "1", l: "1", "|": "1", i: "1", S: "5", s: "5", B: "8", Z: "2", z: "2" };
 const toDigits = (s: string) => s.replace(/\s/g, "").replace(/[OoDQIl|iSsBZz]/g, (c) => DIGIT_LOOKALIKES[c]);
+// "DIN" as OCR may spell it.
+const DIN_LABEL = /\bD\s?[I1l|]\s?N\b/;
 
 /**
  * The DIN in OCR text from a label or box, or null. Pure (no I/O).
@@ -31,7 +33,16 @@ export function readLines(lines: { text: string; bbox: Box }[]): { lines: ReadLi
 
 /** Worth a second, zoomed-in read: says "DIN" (as OCR may spell it) or holds 5+ digits. */
 export function looksLikeDinLine(text: string): boolean {
-  return /\bD\s?[I1l|]\s?N\b/.test(text) || (text.match(/\d/g)?.length ?? 0) >= 5;
+  return DIN_LABEL.test(text) || (text.match(/\d/g)?.length ?? 0) >= 5;
+}
+
+/**
+ * The lines to zoom into, at most `max`. Lines that say "DIN" go first, so a box full of
+ * lot, expiry and barcode numbers can't push the DIN past the limit. Otherwise reading order.
+ */
+export function zoomLines<T extends { text: string }>(lines: T[], max: number): T[] {
+  const candidates = lines.filter((l) => looksLikeDinLine(l.text));
+  return [...candidates.filter((l) => DIN_LABEL.test(l.text)), ...candidates.filter((l) => !DIN_LABEL.test(l.text))].slice(0, max);
 }
 
 /**

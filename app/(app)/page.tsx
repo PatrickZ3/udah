@@ -19,6 +19,7 @@ import { addDays, buildDoseItems, isRecorded, isUntracked, nextDoseSlot, pickDat
 import { canLogAt } from "@/lib/schedule/status";
 import { supplyStatus } from "@/lib/supply";
 import { Loading } from "@/components/loading";
+import { one } from "@/lib/utils";
 
 export const metadata = { title: "Today · Udah?" };
 
@@ -38,7 +39,6 @@ export default function TodayPage({ searchParams }: PageProps<"/">) {
 }
 
 type Search = PageProps<"/">["searchParams"];
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 /** Today is plain "/"; any other day keeps ?date= in every link. */
 const dayHref = (key: string, todayKey: string) => (key === todayKey ? "/" : `/?date=${key}`);
 const doseHref = (prefix: string, id: string, preset = "") => `${prefix}dose=${id}${preset}`;
