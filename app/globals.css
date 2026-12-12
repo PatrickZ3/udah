@@ -54,6 +54,10 @@
   @keyframes slide-from-left {
     from { transform: translateX(-48px); opacity: 0; }
   }
+  --animate-page-fade: page-fade 200ms ease-out both;
+  @keyframes page-fade {
+    from { opacity: 0; }
+  }
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
@@ -142,5 +146,16 @@
   }
   html {
     @apply font-sans;
+  }
+  /* iOS Safari draws date/time fields natively: it ignores the column width (so two side by side
+     overflow and the sheet scrolls sideways) and the set height (an empty one grows). Plain
+     appearance makes them size like any other input; the picker still opens on tap. */
+  input:is([type="date"], [type="time"], [type="datetime-local"]) {
+    appearance: none;
+    min-width: 0;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.5em;
   }
 }

@@ -1,6 +1,6 @@
-// Browser-only hand-off from a main-nav click to the page that mounts next (app/(app)/template.tsx):
-// a later nav item slides in from the right, an earlier one from the left. Other links set nothing,
-// so they don't slide.
+// Browser-only hand-off from a main-nav click to the page that mounts next (app/(app)/template.tsx),
+// which fades it in. The direction is kept but unused since the slide became a fade (decision V).
+// Other links set nothing, so they don't animate.
 export type SlideFrom = "left" | "right" | null;
 
 let pending: SlideFrom = null;

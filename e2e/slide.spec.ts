@@ -56,16 +56,13 @@ test("Today: the selected day's pill slides along the week strip", async ({ page
   await expect.poll(() => pillMoves(page)).toBeGreaterThan(0);
 });
 
-test("Main nav: a later page slides in from the right, an earlier one from the left", async ({ page }) => {
+test("Main nav: the new page fades in once its content has loaded", async ({ page }) => {
   await signInAndListen(page, "/");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await nav.getByRole("link", { name: /Settings/ }).click();
-  await page.waitForURL(/\/settings/);
-  await expect.poll(() => lastAnimation(page)).toBe("slide-from-right");
-  await nav.getByRole("link", { name: /Insights/ }).click();
-  await page.waitForURL(/\/insights/);
-  await expect.poll(() => lastAnimation(page)).toBe("slide-from-left");
-  await nav.getByRole("link", { name: /Medications|Meds/ }).click();
-  await page.waitForURL(/\/medications/);
-  await expect.poll(() => lastAnimation(page)).toBe("slide-from-left");
+  for (const [name, url] of [[/Settings/, /\/settings/], [/Insights/, /\/insights/], [/Medications|Meds/, /\/medications/]] as const) {
+    await page.evaluate(() => ((window as unknown as { anims: string[] }).anims = []));
+    await nav.getByRole("link", { name }).click();
+    await page.waitForURL(url);
+    await expect.poll(() => lastAnimation(page)).toBe("page-fade");
+  }
 });
