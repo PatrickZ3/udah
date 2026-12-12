@@ -275,7 +275,7 @@ export function MedicationForm({
 
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col justify-end gap-2">
+    <div className="flex min-w-0 flex-col justify-end gap-2">
       <Label htmlFor={id} className="leading-snug">
         {label}
       </Label>
