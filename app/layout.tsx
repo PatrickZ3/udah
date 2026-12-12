@@ -28,7 +28,8 @@ export const metadata: Metadata = {
 };
 
 // Browser UI colour on phones (address bar, PWA title bar): tokens.md primary.
-export const viewport: Viewport = { themeColor: "#0F5E4F" };
+// viewportFit "cover": without it iOS reports every env(safe-area-inset-*) as 0, so the phone nav sat on the home indicator.
+export const viewport: Viewport = { themeColor: "#0F5E4F", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

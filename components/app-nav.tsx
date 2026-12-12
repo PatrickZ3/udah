@@ -51,7 +51,7 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-10 border-t print:hidden border-border bg-surface md:sticky md:top-0 md:order-first md:h-dvh md:w-20 md:shrink-0 md:border-t-0 md:border-r lg:w-60 xl:w-64"
+      className="fixed inset-x-0 bottom-0 z-10 border-t pb-[env(safe-area-inset-bottom)] md:pb-0 md:pl-[env(safe-area-inset-left)] print:hidden border-border bg-surface md:sticky md:top-0 md:order-first md:h-dvh md:w-20 md:shrink-0 md:border-t-0 md:border-r lg:w-60 xl:w-64"
     >
       <div className="flex h-[76px] gap-1 px-3 md:h-full md:flex-col md:items-center md:gap-2 md:px-4 md:py-6 lg:items-stretch">
         {/* Tablet rail: the Cek tile. Desktop: the whole Cek beside the wordmark. */}
