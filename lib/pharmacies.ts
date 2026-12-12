@@ -4,7 +4,7 @@ import { formatTimeOfDay } from "@/lib/format";
 // Pharmacies near you (F17). Pure: the browser calls OpenStreetMap's Nominatim itself (decision AA),
 // so the location never reaches Udah?'s server. Everything here is unit-tested without the network.
 
-export const SEARCH_RADIUS_M = 5000;
+const SEARCH_RADIUS_M = 5000;
 export const NEAR_RADIUS_M = 2000;
 /** Cities have dozens within 5 km; more pins than this crowd a phone-sized map. */
 export const MAX_SHOWN = 15;
@@ -44,7 +44,7 @@ const place = z.object({
   name: z.string().nullish(),
   extratags: z.record(z.string(), z.string()).nullish(),
 });
-export const searchResponse = z.array(place);
+const searchResponse = z.array(place);
 
 export type Pharmacy = LatLon & {
   id: string;
@@ -90,7 +90,8 @@ export function toPharmacies(pages: unknown[], here: LatLon, now: Date): Pharmac
 }
 
 export const directionsUrl = ({ lat, lon }: LatLon) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
-export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+/** Drops an extension ("ext. 12", "x12"), which would otherwise be dialled as part of the number. */
+export const telHref = (phone: string) => `tel:${phone.split(/\s*(?:ext|x)/i)[0].replace(/[^\d+]/g, "")}`;
 
 // ── Opening hours ─────────────────────────────────────────────────────────────
 // shortcut: reads only the common OSM forms ("24/7", "Mo-Fr 09:00-21:00; Sa 10:00-18:00", "Su off",

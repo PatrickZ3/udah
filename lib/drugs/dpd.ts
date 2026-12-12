@@ -73,7 +73,8 @@ async function fetchWithRetry(url: string): Promise<Response> {
     try {
       return await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
     } catch (e) {
-      if (attempt >= RETRY_DELAYS_MS.length) throw e;
+      // A timeout already waited 8 s; retrying it would stretch an outage to ~50 s per page.
+      if (attempt >= RETRY_DELAYS_MS.length || (e as Error).name === "TimeoutError") throw e;
       await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
     }
   }

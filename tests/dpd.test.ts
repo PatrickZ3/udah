@@ -85,6 +85,16 @@ describe("getDrugInfo", () => {
     expect(tries).toBe(3);
   });
 
+  it("doesn't retry a timeout, so an outage fails fast", async () => {
+    let tries = 0;
+    vi.stubGlobal("fetch", async () => {
+      tries++;
+      throw new DOMException("signal timed out", "TimeoutError");
+    });
+    await expect(getDrugInfo("02230711")).rejects.toThrow("timed out");
+    expect(tries).toBe(1);
+  });
+
   it("throws when Health Canada fails, so the error isn't cached", async () => {
     mockFetch({}, 500);
     await expect(getDrugInfo("02230711")).rejects.toThrow();
