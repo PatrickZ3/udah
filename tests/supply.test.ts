@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyUnits, daysLeft, needsRefill, unitsLeft } from "@/lib/supply";
+import { addToSupply, dailyUnits, daysLeft, needsRefill, unitsLeft } from "@/lib/supply";
 
 const counted = new Date("2026-01-10T12:00:00Z");
 
@@ -46,4 +46,13 @@ describe("dailyUnits / daysLeft / needsRefill", () => {
     expect(needsRefill(8, 7)).toBe(false);
     expect(needsRefill(null, 7)).toBe(false);
   });
+});
+
+describe("addToSupply", () => {
+  it("adds to what's left", () => expect(addToSupply(4, 30)).toBe(34));
+  it("starts from 0 when never counted or over-logged", () => {
+    expect(addToSupply(null, 10)).toBe(10);
+    expect(addToSupply(-2, 10)).toBe(10);
+  });
+  it("keeps half tablets", () => expect(addToSupply(1.5, 0.25)).toBe(1.75));
 });

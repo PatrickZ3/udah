@@ -12,17 +12,28 @@ import { useUrlModal } from "@/hooks/use-url-modal";
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const shown = useRef(false);
 
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
+    shown.current = true;
+    // Next keeps a page mounted but hidden after a link leaves it (React Activity), which runs this
+    // cleanup. A modal dialog left open would make the next page inert, so close it, and ignore the
+    // close event that follows: the URL param must stay so Back reopens it. The browser fires that
+    // event later, as a separate task, so the onClose check below also needs the dialog to be shut.
+    return () => {
+      shown.current = false;
+      dialog?.close();
+    };
   }, []);
 
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // Still open = a stale event from a close we undid (StrictMode remounts the effect in dev).
+      onClose={() => shown.current && !ref.current?.open && onClose()}
       // A click on the dialog element itself (not its content) is a click on the backdrop.
       onClick={(e) => e.target === ref.current && onClose()}
       className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-background p-0 text-ink backdrop:bg-ink/40 md:inset-0 md:m-auto md:h-fit md:max-w-xl md:rounded-card"

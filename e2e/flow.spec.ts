@@ -26,6 +26,7 @@ test("sign up → add medication → mark taken → see it in the recent log, In
   const add = page.getByRole("dialog");
   await add.getByLabel("Medication name").fill(med);
   await add.getByLabel("Dose time 1").fill("00:00");
+  await add.getByLabel("Directions from your label (optional)").fill("every 6 hours, with food");
   await add.getByRole("button", { name: "Add medication" }).click();
   await page.waitForURL(/\/reminders\?first=1/); // first medication → Turn on reminders
 
@@ -37,6 +38,8 @@ test("sign up → add medication → mark taken → see it in the recent log, In
   await page.getByRole("link", { name: new RegExp(`View history and details.*${med}`) }).click();
   const recent = page.getByRole("dialog").getByRole("region", { name: "Recent log" });
   await expect(recent.getByRole("link", { name: /Today, 12:00 AM/ })).toContainText("Taken");
+  await recent.getByRole("link", { name: /Today, 12:00 AM/ }).click();
+  await expect(page.getByRole("dialog", { name: "Log dose" }).getByText("Directions: every 6 hours, with food")).toBeVisible();
 
   await page.goto("/insights");
   await expect(page.getByText("1 of 1 doses")).toBeVisible();

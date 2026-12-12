@@ -8,8 +8,9 @@ import type { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { db } from "@/lib/db/client";
 import { doseEvents, medications, schedules } from "@/lib/db/schema";
-import { currentSchedules, getMedication, type Schedule } from "@/lib/queries";
+import { currentSchedules, getMedication, getUnitsLeft, type Schedule } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
+import { addToSupply } from "@/lib/supply";
 import {
   medicationFormValues,
   medicationInputSchema,
@@ -17,7 +18,7 @@ import {
   type ScheduleInput,
 } from "@/lib/validation/medication";
 
-export type FormState = { error?: string; saved?: boolean };
+export type FormState = { error?: string; saved?: boolean; count?: number };
 
 const firstIssue = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form and try again";
 
@@ -147,17 +148,24 @@ export async function setArchived(id: string, archived: boolean): Promise<void> 
   if (archived) redirect("/medications");
 }
 
-/** Recount or refill: both just record a new fact, "I have N now" (decision #5). */
+/**
+ * Recount or refill: both record a new fact, "I have N now" (decision #5). With mode=add
+ * ("I got N more") the server adds N to what's left now, so the stored fact is still a count.
+ */
 export async function setSupplyCount(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
-  await getMedication(user.id, id);
+  const med = await getMedication(user.id, id);
   const parsed = supplyCountSchema.safeParse(String(formData.get("supplyCount") ?? "").trim() || undefined);
   if (!parsed.success) return { error: firstIssue(parsed.error) };
+  const adding = formData.get("mode") === "add";
+  if (adding && parsed.data === 0) return { error: "Enter how many you got" };
 
+  const count = adding ? addToSupply((await getUnitsLeft(user.id, [med])).get(med.id) ?? null, parsed.data) : parsed.data;
+  if (count > 100000) return { error: "That's more than Udah? can count" };
   await db
     .update(medications)
-    .set({ supplyCount: parsed.data, supplyCountedAt: new Date() })
+    .set({ supplyCount: count, supplyCountedAt: new Date() })
     .where(and(eq(medications.id, id), eq(medications.userId, user.id)));
   revalidatePath("/", "layout");
-  return { saved: true };
+  return { saved: true, count };
 }
