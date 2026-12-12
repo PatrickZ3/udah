@@ -164,3 +164,15 @@ test("Scan: no camera access still offers typing the DIN", async ({ page }) => {
   await page.getByRole("link", { name: "Type the DIN instead" }).click();
   await expect(page.getByRole("dialog", { name: "Add medication" })).toBeVisible();
 });
+
+test("Scan: the phone nav hides while the scanner is open and comes back after leaving", async ({ page }) => {
+  await fakeCamera(page, ["NO NUMBERS HERE"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await page.goto("/medications/scan");
+  await expect(nav).toBeHidden();
+  // A client-side leave: Next keeps the scanner page in the DOM (hidden), which used to keep the nav hidden.
+  await page.getByRole("link", { name: "Close scanner" }).click();
+  await page.waitForURL(/\/medications\?add=1/);
+  await expect(nav).toBeVisible();
+});
