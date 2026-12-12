@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findDin, readLines } from "@/lib/scan/din";
+import { findDin, lineCrop, looksLikeDinLine, readLines } from "@/lib/scan/din";
 
 describe("findDin", () => {
   it("reads the number after DIN", () => {
@@ -40,5 +40,25 @@ describe("readLines", () => {
     const r = readLines([{ text: "44173025", bbox: box }, { text: "02295288", bbox: box }]);
     expect(r.best).toBeNull();
     expect(r.lines.every((l) => l.din)).toBe(true);
+  });
+});
+
+describe("looksLikeDinLine", () => {
+  it("keeps DIN labels and number lines, skips plain text", () => {
+    expect(looksLikeDinLine("DIN 0227")).toBe(true);
+    expect(looksLikeDinLine("DlN")).toBe(true);
+    expect(looksLikeDinLine("02304252")).toBe(true);
+    expect(looksLikeDinLine("Itchy, runny nose")).toBe(false);
+    expect(looksLikeDinLine("25 mg")).toBe(false);
+    expect(looksLikeDinLine("DINNER")).toBe(false);
+  });
+});
+
+describe("lineCrop", () => {
+  it("pads the line, extends right, and enlarges small print up to 4x", () => {
+    expect(lineCrop({ x0: 100, y0: 200, x1: 200, y1: 210 }, 1000, 1000)).toEqual({ x: 90, y: 195, w: 170, h: 20, scale: 4 });
+  });
+  it("stays inside the photo and never shrinks big print", () => {
+    expect(lineCrop({ x0: 5, y0: 5, x1: 950, y1: 105 }, 1000, 1000)).toEqual({ x: 0, y: 0, w: 1000, h: 155, scale: 1 });
   });
 });

@@ -28,3 +28,26 @@ export function readLines(lines: { text: string; bbox: Box }[]): { lines: ReadLi
   const read = lines.filter((l) => l.text.trim()).map((l) => ({ text: l.text.trim(), bbox: l.bbox, din: findDin(l.text) }));
   return { lines: read, best: findDin(read.map((l) => l.text).join("\n")) };
 }
+
+/** Worth a second, zoomed-in read: says "DIN" (as OCR may spell it) or holds 5+ digits. */
+export function looksLikeDinLine(text: string): boolean {
+  return /\bD\s?[I1l|]\s?N\b/.test(text) || (text.match(/\d/g)?.length ?? 0) >= 5;
+}
+
+/**
+ * The area to cut out around a line for the zoomed read, in the same pixels as `b`.
+ * Extends right (the digits often sit after a short "DIN" box) and a little up and down;
+ * `scale` enlarges small print to roughly 48 px tall, where tesseract reads best.
+ */
+export function lineCrop(b: Box, width: number, height: number) {
+  const lh = Math.max(1, b.y1 - b.y0);
+  const x = Math.max(0, Math.floor(b.x0 - lh));
+  const y = Math.max(0, Math.floor(b.y0 - lh / 2));
+  return {
+    x,
+    y,
+    w: Math.min(width, Math.ceil(b.x1 + 6 * lh)) - x,
+    h: Math.min(height, Math.ceil(b.y1 + lh / 2)) - y,
+    scale: Math.min(4, Math.max(1, 48 / lh)),
+  };
+}

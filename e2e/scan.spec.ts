@@ -79,6 +79,59 @@ test("Scan: reads the DIN on device, confirms the product, then fills Add medica
   await expect(add.getByLabel(/^DIN/)).toHaveValue("02295288");
 });
 
+/** A busy box like the Benadryl one: big logo, bullet text, and a small white DIN on pink. */
+function drawBox(g: CanvasRenderingContext2D, w: number, h: number, dinPx: number) {
+  g.fillStyle = "#B0285E";
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = "#1E3A8A";
+  g.font = "bold 160px sans-serif";
+  g.fillText("Benadryl", 300, 260);
+  g.fillStyle = "#FDE047";
+  g.font = "28px sans-serif";
+  ["• Skin itch    • Démangeaisons cutanées", "• Hives    • Urticaire", "• Sneezing    • Éternuements"].forEach((t, i) => g.fillText(t, 300, 420 + i * 44));
+  g.fillStyle = "#fff";
+  g.font = `${dinPx}px sans-serif`;
+  g.fillText("20 CAPSULES / GÉLULES", w - 420, h - 120);
+  g.fillText("DIN 02304252", w - 300, h - 70);
+}
+
+test("Scan: a small white DIN on a coloured box is found by the zoomed second read", async ({ page }) => {
+  await page.addInitScript((draw) => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement("canvas");
+      c.width = 1920;
+      c.height = 1080;
+      const paint = () => new Function("g", "w", "h", "d", `(${draw})(g, w, h, d)`)(c.getContext("2d"), c.width, c.height, 22);
+      paint();
+      setInterval(paint, 100);
+      return c.captureStream(10);
+    };
+  }, drawBox.toString());
+  await page.goto("/medications/scan");
+  await expect(page.getByText(/Then tap the button/)).toBeVisible();
+  await page.getByRole("button", { name: "Take photo" }).click();
+  await expect(page.getByRole("button", { name: "Use DIN 02304252" })).toBeVisible({ timeout: 60_000 });
+});
+
+test("Scan: a photo from the camera app is read the same way", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
+  });
+  await page.goto("/medications/scan");
+  await expect(page.getByText(/camera isn't available/)).toBeVisible();
+  const png = await page.evaluate((draw) => {
+    const c = document.createElement("canvas");
+    c.width = 3024;
+    c.height = 2268;
+    new Function("g", "w", "h", "d", `(${draw})(g, w, h, d)`)(c.getContext("2d"), c.width, c.height, 34);
+    return c.toDataURL("image/png").split(",")[1];
+  }, drawBox.toString());
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Use the camera app" }).click();
+  await (await chooser).setFiles({ name: "label.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await expect(page.getByRole("button", { name: "Use DIN 02304252" })).toBeVisible({ timeout: 60_000 });
+});
+
 test("Scan: no DIN in view says so, and Retake goes back to the camera", async ({ page }) => {
   await fakeCamera(page, ["Take one tablet daily"]);
   await page.goto("/medications/scan");
