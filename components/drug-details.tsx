@@ -1,4 +1,5 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, MapPin } from "lucide-react";
+import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { dinSchema, getDrugInfo, productPageUrl, type DrugInfo } from "@/lib/drugs/dpd";
 
@@ -67,6 +68,10 @@ function Details({ info, timeZone }: { info: DrugInfo; timeZone: string }) {
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </section>
+
+      <Link href="/pharmacies" className={buttonVariants({ variant: "outline", size: "lg" })}>
+        <MapPin aria-hidden="true" /> Pharmacies near you
+      </Link>
     </>
   );
 }
