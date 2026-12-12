@@ -13,7 +13,7 @@ Design source of truth: docs/design/ — check it before building any screen.
 ## Scope rules
 
 - **In MVP:** F1 meds + schedules · F2 Today view · F3 one-tap logging (taken / skipped / snooze) · F4 skip reasons · F5 side-effect log · F6 supply + refill alert · F7 web push reminders + one follow-up · F8 insights · F10 accessibility · F11 drug details from Health Canada's Drug Product Database (also auto-fills Add medication) · F12 doctor report (PDF / print).
-- **Stretch, in this order:** F15 scan the DIN (camera + `tesseract.js` in the browser → Health Canada lookup → user confirms), then F17 pharmacies near you (OpenStreetMap via Overpass + Leaflet).
+- **Stretch, in this order:** F15 scan the DIN (camera + `tesseract.js` in the browser → Health Canada lookup → user confirms), then F17 pharmacies near you (OpenStreetMap Nominatim + Leaflet; decision AA).
 - **Out of scope; don't build:** caregiver accounts or sharing, drug-interaction checking, dosage advice, email sending, barcode/UPC lookup (no free Canadian UPC→DIN data), FHIR or pharmacy integration, native mobile apps.
 - This is not medical software. Never generate dosing or clinical advice. Keep the "records what you report, not medical advice" note visible.
 
@@ -76,7 +76,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V2 drug details done: `lib/drugs/dpd.ts` (Health Canada DPD client, `"use cache: remote"`, no `drug_info_cache` table), Drug details modal `?drug=<DIN>` (`components/drug-details.tsx`, over the medication modal), name/DIN lookup in Add medication via `GET /api/drugs`, seeded Atorvastatin has a real DIN, `e2e/drugs.spec.ts`. `Modal` closes when Next hides its page. Decision X.
 - Refill offers "I got more" (adds to what's left) or "Count what I have" (decision Y).
 - V2 scan the DIN done: `/medications/scan` (`components/din-scanner.tsx`, full screen on phones; tap to freeze the frame or "Use the camera app", then `lib/scan/read.ts` reads twice with `tesseract.js` in a Web Worker (overview, then each DIN-ish line zoomed and contrast-stretched) and outlines the numbers, DIN in green, files self-hosted in `public/tesseract/` by `scripts/copy-tesseract.mjs`), pure `lib/scan/din.ts`, "Is this your medication?" with `?din=` (+ `&fix=1`), then Add medication `?add=1&din=` filled on the server. `e2e/scan.spec.ts` fakes the camera with a canvas so OCR really runs. Decision Z.
-- V3 pharmacies near you done: `/pharmacies` (`components/pharmacy-finder.tsx` + `pharmacy-map.tsx`, Leaflet loaded only there), location asked once on tap and never sent to our server; the browser queries Overpass (`overpass-api.de`, then the `overpass.private.coffee` mirror), pure `lib/pharmacies.ts` (query, distances, small `opening_hours` parser), Open now / Within 2 km / List only, Directions (Google Maps link) and Call. Linked from Drug details and the Medications "running low" line. `e2e/pharmacies.spec.ts` fakes the location and stubs Overpass. Decision AA.
+- V3 pharmacies near you done: a modal `?pharmacies=1` (`components/pharmacy-finder.tsx` + `pharmacy-map.tsx`, Leaflet loaded only there), location asked once on tap and never sent to our server; the browser searches OpenStreetMap's Nominatim (Overpass was dropped after it failed in production testing), pure `lib/pharmacies.ts` (search URL, distances, small `opening_hours` parser), 15 nearest, Open now / Within 2 km / List only, Directions (Google Maps link) and Call. Opened from Drug details (stacks on it) and the Medications "running low" line. `e2e/pharmacies.spec.ts` fakes the location and stubs the search. Decision AA.
 - Next step: the deferred UI items (Today card badge on phones, then the text-size setting), then a final review.
 
 ## Stack
@@ -95,7 +95,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 | PDF | `@react-pdf/renderer` |
 | Drug data | Health Canada Drug Product Database API (free, no key), server-side only, cached with `"use cache: remote"` (decision X) |
 | Scanning (stretch) | `tesseract.js` in the browser; camera via `getUserMedia` (HTTPS only) |
-| Maps (stretch) | OpenStreetMap via Overpass API (called from the browser, decision AA), `leaflet` + `react-leaflet`, keep the © OpenStreetMap attribution |
+| Maps (stretch) | OpenStreetMap: Nominatim search called from the browser (decision AA; Overpass was too unreliable), `leaflet` + `react-leaflet`, keep the © OpenStreetMap attribution |
 | Tests | Vitest, React Testing Library, Playwright |
 | Hosting | Vercel Hobby (cron is once a day there, so never use Vercel Cron for reminders) |
 
@@ -123,13 +123,12 @@ Env vars (see `.env.example`): `DATABASE_URL`, `DATABASE_URL_TEST` (tests refuse
 ```
 app/(auth)/...                 sign-in, sign-up
 app/(app)/page.tsx             Today
-app/(app)/medications          list; details, edit, refill, add and drug details are modals (?med=, ?edit=, ?refill=, ?add=1, ?drug=<DIN>)
+app/(app)/medications          list; details, edit, refill, add, drug details and pharmacies are modals (?med=, ?edit=, ?refill=, ?add=1, ?drug=<DIN>, ?pharmacies=1)
 app/(app)/history              History: month calendar (?month=YYYY-MM, ?day= selected day); Today shows any past day via ?date=YYYY-MM-DD
 app/(app)/insights             Insights
 app/(app)/report               Doctor report preview
-app/(app)/pharmacies           Pharmacies near you (stretch)
 app/(app)/medications/scan     Scan the DIN (stretch)
-components/query-modals.tsx    every URL-driven modal; stacking order dose > drug > edit > refill > med > add
+components/query-modals.tsx    every URL-driven modal; stacking order dose > pharmacies > drug > edit > refill > med > add
 app/(app)/settings             reminders, devices, follow-up timing, quiet hours, missed-after, export / delete my data
 app/api/auth/[...all]          Better Auth
 app/api/cron/reminders         QStash target (verify signature)
@@ -150,7 +149,7 @@ lib/rate-limit.ts              Postgres rate limits (demo, sign-in, sign-up)
 lib/adherence.ts, supply.ts, push.ts, report.ts (+ report-load.ts)
 lib/reminders/dispatch.ts
 lib/drugs/dpd.ts               Health Canada DPD client, cached with "use cache: remote"
-lib/pharmacies.ts              Overpass query, distances, opening hours (pure)
+lib/pharmacies.ts              Nominatim search URL, distances, opening hours (pure)
 lib/scan/din.ts                find + clean a DIN in OCR text (stretch)
 lib/validation/*.ts
 drizzle/                       generated migrations (don't hand-edit)

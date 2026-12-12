@@ -108,7 +108,7 @@ function SupplySummary({ meds, supplies }: { meds: MedicationWithSchedules[]; su
     <div className="flex flex-col gap-1 md:max-w-2xl">
       <CekSays mood={mood}>{text}</CekSays>
       {low.length > 0 && (
-        <Link href="/pharmacies" className="inline-flex min-h-11 items-center self-end font-bold text-primary underline underline-offset-4">
+        <Link href="/medications?pharmacies=1" scroll={false} className="inline-flex min-h-11 items-center self-end font-bold text-primary underline underline-offset-4">
           Pharmacies near you
         </Link>
       )}

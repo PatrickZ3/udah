@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceM, formatDistance, hoursStatus, overpassQuery, parseOpeningHours, roundForQuery, telHref, toPharmacies, walkMinutes } from "@/lib/pharmacies";
+import { distanceM, formatDistance, hoursStatus, parseOpeningHours, roundForQuery, searchUrl, telHref, toPharmacies, walkMinutes } from "@/lib/pharmacies";
 
 // Local times: 2026-12-14 is a Monday.
 const at = (day: number, hh: number, mm = 0) => new Date(2026, 11, 14 + day, hh, mm);
@@ -54,36 +54,42 @@ describe("distances", () => {
     expect(walkMinutes(10)).toBe(1);
   });
 
-  it("rounds the location sent to Overpass to ~100 m", () => {
+  it("rounds the location to ~100 m and searches a bounded box around it", () => {
     expect(roundForQuery({ lat: 43.651234, lon: -79.383456 })).toEqual({ lat: 43.651, lon: -79.383 });
-    expect(overpassQuery({ lat: 43.651, lon: -79.383 })).toContain("(around:5000,43.651,-79.383)");
+    const url = new URL(searchUrl({ lat: 43.651, lon: -79.383 }));
+    expect(url.origin).toBe("https://nominatim.openstreetmap.org");
+    expect(url.searchParams.get("bounded")).toBe("1");
+    // 5 km ≈ 0.0449° of latitude and ≈ 0.0621° of longitude at Toronto.
+    expect(url.searchParams.get("viewbox")).toBe("-79.4451,43.6959,-79.3209,43.6061");
   });
 });
 
 describe("toPharmacies", () => {
   const here = { lat: 43.65, lon: -79.38 };
+  const hit = (id: number, lat: number, extra: object = {}) => ({ osm_type: "node", osm_id: id, lat: String(lat), lon: "-79.38", category: "amenity", type: "pharmacy", ...extra });
 
-  it("uses node positions or way centres, sorts nearest first and fills defaults", () => {
+  it("sorts nearest first, merges pages without repeats, and fills defaults", () => {
     const list = toPharmacies(
-      {
-        elements: [
-          { type: "way", id: 2, center: { lat: 43.66, lon: -79.38 }, tags: { brand: "Shoppers", "contact:phone": "+1 416-555-0100; +1 416-555-0101" } },
-          { type: "node", id: 1, lat: 43.651, lon: -79.38, tags: { name: "Corner Pharmacy", opening_hours: "24/7" } },
-          { type: "node", id: 3, lat: 43.652, lon: -79.38 },
-          { type: "relation", id: 4, tags: { name: "No position" } },
+      [
+        [
+          hit(2, 43.66, { osm_type: "way", name: "", extratags: { brand: "Shoppers", "contact:phone": "+1 416-555-0100; +1 416-555-0101" } }),
+          hit(1, 43.651, { name: "Corner Pharmacy", extratags: { opening_hours: "24/7" } }),
+          hit(5, 43.651, { category: "shop", type: "chemist", name: "Not a pharmacy" }),
+          hit(6, 43.75, { name: "Over 5 km" }),
         ],
-      },
+        [hit(1, 43.651, { name: "Corner Pharmacy" }), hit(3, 43.652, { extratags: null })],
+      ],
       here,
       at(MON, 12),
     );
     expect(list.map((p) => p.id)).toEqual(["node/1", "node/3", "way/2"]);
     expect(list[0]).toMatchObject({ name: "Corner Pharmacy", phone: null, hours: { kind: "open", until: null } });
-    expect(list[1]).toMatchObject({ name: "Pharmacy", hours: { kind: "unknown" } });
+    expect(list[1]).toMatchObject({ name: "Pharmacy", lat: 43.652, hours: { kind: "unknown" } });
     expect(list[2]).toMatchObject({ name: "Shoppers", phone: "+1 416-555-0100" });
   });
 
   it("rejects a malformed reply", () => {
-    expect(() => toPharmacies({ nope: true }, here, at(MON, 12))).toThrow();
+    expect(() => toPharmacies([{ error: "nope" }], here, at(MON, 12))).toThrow();
   });
 
   it("makes a dialable tel: link", () => {
