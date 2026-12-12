@@ -48,7 +48,7 @@ export function TimezoneSetting({ timezone }: { timezone: string }) {
         id="timezone"
         name="timezone"
         defaultValue={timezone}
-        className="h-12 rounded-control border border-input bg-surface px-3 text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="h-12 w-full min-w-0 rounded-control border border-input bg-surface px-3 text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         {zoneList(timezone).map((tz) => (
           <option key={tz} value={tz}>

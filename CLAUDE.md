@@ -218,6 +218,14 @@ Tables: Better Auth tables (`user` gets a `timezone` IANA field, plus `isAnonymo
 
 Web push on iOS works only after the user adds the site to the Home Screen (Safari → Share → Add to Home Screen), and the permission request must follow a tap. Onboarding should explain this; the app must work fully without push.
 
+**Safe areas (notch, Dynamic Island, home indicator).** Apple's rule: keep controls inside the safe area; backgrounds may run edge to edge. On the web:
+
+- `app/layout.tsx` sets `viewportFit: "cover"`. Without it iOS reports every `env(safe-area-inset-*)` as 0.
+- Anything fixed or sticky to the bottom on phones adds `env(safe-area-inset-bottom)` to its padding or offset (about 34 px on Face ID iPhones, 0 on Home-button ones and most desktops): the phone nav pads by it, `main` and the Add medication save bar clear `nav + inset`. Modals already use `pb-[max(1.25rem,env(safe-area-inset-bottom))]`.
+- In landscape the notch side has a left/right inset (~47 px); the md+ sidebar pads `env(safe-area-inset-left)`.
+- Top: we don't use `apple-mobile-web-app-status-bar-style: black-translucent`, so content never sits under the status bar. If that ever changes, pad the top with `env(safe-area-inset-top)`.
+- Always write `env(...)` inside `calc()`/`max()` with a base value, so non-iOS (inset 0) keeps the normal spacing.
+
 ## Working with me
 
 - I know Next.js and TypeScript well; Neon, Drizzle, Better Auth and QStash are new to me. Briefly explain unfamiliar patterns when you introduce them.

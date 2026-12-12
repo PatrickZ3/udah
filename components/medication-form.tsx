@@ -180,7 +180,7 @@ export function MedicationForm({
           {state.error}
         </p>
       )}
-      <div className={`sticky bg-background/95 py-3 ${inModal ? "bottom-0" : "bottom-20 md:bottom-0"}`}>
+      <div className={`sticky bg-background/95 py-3 ${inModal ? "bottom-0" : "bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-0"}`}>
         <Button type="submit" size="lg" disabled={pending} className="w-full">
           {pending ? "Saving…" : submitLabel}
         </Button>

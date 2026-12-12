@@ -10,8 +10,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     // Toast + "just taken" state live here so they survive navigation between app pages.
     <FeedbackProvider>
       <div className="flex flex-1 flex-col md:flex-row">
-        {/* Screen padding from tokens.md: 24 top, 20 sides, 96 bottom to clear the phone nav. */}
-        <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-[18px] px-5 pt-6 pb-24 md:px-10 md:pt-10 md:pb-10 lg:px-8 xl:px-12">
+        {/* Screen padding from tokens.md: 24 top, 20 sides, 96 bottom (+ the iPhone home-indicator inset) to clear the phone nav. */}
+        <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-[18px] px-5 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-10 md:pt-10 md:pb-10 lg:px-8 xl:px-12">
           <Suspense fallback={null}>
             <TimezoneCheck />
           </Suspense>

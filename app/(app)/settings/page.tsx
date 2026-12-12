@@ -42,11 +42,11 @@ async function SettingsContent() {
   return (
     <div className="flex flex-col gap-[18px] md:max-w-2xl">
       <section aria-label="Profile" className={card}>
-        <div className="flex items-center gap-4 p-5">
+        <div className="flex items-start gap-4 p-5">
           <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-tint text-lg font-bold text-primary">
             {initials(user.name)}
           </span>
-          <div className="flex flex-1 flex-col gap-1">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
             <p className="text-lg font-bold">{user.name}</p>
             <TimezoneSetting timezone={user.timezone} />
           </div>
