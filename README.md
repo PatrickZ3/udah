@@ -13,6 +13,25 @@
 
 > **Not medical software.** Udah? records what you report. It never gives dosing or clinical advice. This is a portfolio project for eHealth roles; the demo uses **synthetic data only**.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/today.png" width="240" alt="Today: the week strip, Cek's check-in, doses left, a refill alert and yesterday's unlogged doses"><br><b>Today</b></td>
+    <td align="center"><img src="docs/screenshots/log-dose.png" width="240" alt="Log a dose: taken or skipped, the time it was taken, and optional side effects"><br><b>Log a dose</b></td>
+    <td align="center"><img src="docs/screenshots/insights.png" width="240" alt="Insights: 83% recorded doses taken over 30 days, with daily bars and a per-medication breakdown"><br><b>Insights</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/doctor-report.png" width="240" alt="Doctor report preview for the last 30 days, with each medication and the reasons given for skipped doses"><br><b>Doctor report</b></td>
+    <td align="center"><img src="docs/screenshots/drug-details.png" width="240" alt="Drug details for APO-ATORVASTATIN from Health Canada's Drug Product Database, with source and retrieval date"><br><b>Drug details</b></td>
+    <td align="center"><img src="docs/screenshots/pharmacies.png" width="240" alt="Pharmacies near you: a map with numbered pins and cards showing distance, opening hours, Directions and Call"><br><b>Pharmacies near you</b></td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/screenshots/today-desktop.png" width="820" alt="Today on desktop: a sidebar, today's doses in the middle, and the next dose and refill alert on the right"><br><b>Today on desktop</b></p>
+
+All screens show the synthetic demo patient. The pharmacies are made-up names on a real OpenStreetMap map. To refresh the images: `npx tsx scripts/seed.ts`, start the app on port 3123, then `README_SHOTS=1 npx playwright test readme-screens`.
+
 ## Features
 
 | | |
