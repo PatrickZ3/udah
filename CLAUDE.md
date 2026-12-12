@@ -35,7 +35,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
 - V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [x] doctor report PDF (PR #21) · [x] slide animation when switching Insights ranges (PR #22)
 - V2: [x] drug details (Health Canada DPD) + auto-fill (PR #28) · [x] scan the DIN
-- V3: [ ] pharmacies near you
+- V3: [x] pharmacies near you
 
 **Outside the repo** (last checked 2026-12-12)
 
@@ -76,7 +76,8 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V2 drug details done: `lib/drugs/dpd.ts` (Health Canada DPD client, `"use cache: remote"`, no `drug_info_cache` table), Drug details modal `?drug=<DIN>` (`components/drug-details.tsx`, over the medication modal), name/DIN lookup in Add medication via `GET /api/drugs`, seeded Atorvastatin has a real DIN, `e2e/drugs.spec.ts`. `Modal` closes when Next hides its page. Decision X.
 - Refill offers "I got more" (adds to what's left) or "Count what I have" (decision Y).
 - V2 scan the DIN done: `/medications/scan` (`components/din-scanner.tsx`, full screen on phones; tap to freeze the frame or "Use the camera app", then `lib/scan/read.ts` reads twice with `tesseract.js` in a Web Worker (overview, then each DIN-ish line zoomed and contrast-stretched) and outlines the numbers, DIN in green, files self-hosted in `public/tesseract/` by `scripts/copy-tesseract.mjs`), pure `lib/scan/din.ts`, "Is this your medication?" with `?din=` (+ `&fix=1`), then Add medication `?add=1&din=` filled on the server. `e2e/scan.spec.ts` fakes the camera with a canvas so OCR really runs. Decision Z.
-- Next step: V3, pharmacies near you.
+- V3 pharmacies near you done: `/pharmacies` (`components/pharmacy-finder.tsx` + `pharmacy-map.tsx`, Leaflet loaded only there), location asked once on tap and never sent to our server; the browser queries Overpass (`overpass-api.de`, then the `overpass.private.coffee` mirror), pure `lib/pharmacies.ts` (query, distances, small `opening_hours` parser), Open now / Within 2 km / List only, Directions (Google Maps link) and Call. Linked from Drug details and the Medications "running low" line. `e2e/pharmacies.spec.ts` fakes the location and stubs Overpass. Decision AA.
+- Next step: the deferred UI items (Today card badge on phones, then the text-size setting), then a final review.
 
 ## Stack
 
@@ -94,7 +95,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 | PDF | `@react-pdf/renderer` |
 | Drug data | Health Canada Drug Product Database API (free, no key), server-side only, cached with `"use cache: remote"` (decision X) |
 | Scanning (stretch) | `tesseract.js` in the browser; camera via `getUserMedia` (HTTPS only) |
-| Maps (stretch) | OpenStreetMap via Overpass API, `leaflet` + `react-leaflet`, keep the © OpenStreetMap attribution |
+| Maps (stretch) | OpenStreetMap via Overpass API (called from the browser, decision AA), `leaflet` + `react-leaflet`, keep the © OpenStreetMap attribution |
 | Tests | Vitest, React Testing Library, Playwright |
 | Hosting | Vercel Hobby (cron is once a day there, so never use Vercel Cron for reminders) |
 
@@ -107,7 +108,7 @@ npm run dev            # local dev
 npm run build          # production build
 npm run lint
 npm run test           # vitest
-npm run test:e2e       # playwright: layout, a11y (axe), the V1 flow, the demo, slide animations, drug details and scanning (needs `next start -p 3123` + seeded dev DB)
+npm run test:e2e       # playwright: layout, a11y (axe), the V1 flow, the demo, slide animations, drug details, scanning and pharmacies (needs `next start -p 3123` + seeded dev DB)
 npm run brand:build    # regenerate public/brand/ icons (SVG + PNG) from components/Cek.tsx
 npx drizzle-kit generate   # create a migration from lib/db/schema.ts
 npx drizzle-kit migrate    # apply migrations to DATABASE_URL
@@ -149,7 +150,7 @@ lib/rate-limit.ts              Postgres rate limits (demo, sign-in, sign-up)
 lib/adherence.ts, supply.ts, push.ts, report.ts (+ report-load.ts)
 lib/reminders/dispatch.ts
 lib/drugs/dpd.ts               Health Canada DPD client, cached with "use cache: remote"
-lib/pharmacies.ts              Overpass query (stretch)
+lib/pharmacies.ts              Overpass query, distances, opening hours (pure)
 lib/scan/din.ts                find + clean a DIN in OCR text (stretch)
 lib/validation/*.ts
 drizzle/                       generated migrations (don't hand-edit)

@@ -137,6 +137,19 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, {
       await page.goto("/reminders");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expectAccessible(page, "Turn on reminders");
+
+      // Pharmacies with a faked location, Overpass stubbed and tiles blocked (no network).
+      await page.context().grantPermissions(["geolocation"]);
+      await page.context().setGeolocation({ latitude: 43.6532, longitude: -79.3832 });
+      await page.route("https://tile.openstreetmap.org/**", (r) => r.abort());
+      await page.route(/overpass/, (r) =>
+        r.fulfill({ json: { elements: [{ type: "node", id: 1, lat: 43.6562, lon: -79.3832, tags: { name: "Corner Pharmacy", opening_hours: "24/7", phone: "+1 416-555-0100" } }, { type: "node", id: 2, lat: 43.6542, lon: -79.3832, tags: {} }] } }),
+      );
+      await page.goto("/pharmacies");
+      await expectAccessible(page, "Pharmacies (before search)");
+      await page.getByRole("button", { name: "Find pharmacies near me" }).click();
+      await expect(page.getByRole("figure", { name: /Map/ })).toBeVisible();
+      await expectAccessible(page, "Pharmacies near you");
     });
   });
 }
