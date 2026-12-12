@@ -54,6 +54,12 @@
   @keyframes slide-from-left {
     from { transform: translateX(-48px); opacity: 0; }
   }
+  /* Scan the DIN: a light band sweeps over the frozen photo while it's read. motion-safe: only. */
+  --animate-scan-sweep: scan-sweep 1.2s linear infinite;
+  @keyframes scan-sweep {
+    from { top: -15%; }
+    to { top: 100%; }
+  }
   --animate-page-fade: page-fade 200ms ease-out both;
   @keyframes page-fade {
     from { opacity: 0; }
@@ -157,5 +163,13 @@
   input::-webkit-date-and-time-value {
     text-align: left;
     min-height: 1.5em;
+  }
+}
+
+/* Scan the DIN is full screen on phones, like a camera app. The page fade puts pages in
+   their own stacking context, so the scanner's z-index can't rise above the nav; hide it instead. */
+@media (width < 48rem) {
+  body:has([data-scanner]) nav[aria-label="Main"] {
+    display: none;
   }
 }

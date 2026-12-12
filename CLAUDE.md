@@ -34,7 +34,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 
 - V1: [x] steps 1–13 · [x] full code review (PR #13)
 - V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [x] doctor report PDF (PR #21) · [x] slide animation when switching Insights ranges (PR #22)
-- V2: [x] drug details (Health Canada DPD) + auto-fill · [ ] scan the DIN
+- V2: [x] drug details (Health Canada DPD) + auto-fill (PR #28) · [x] scan the DIN
 - V3: [ ] pharmacies near you
 
 **Outside the repo** (last checked 2026-12-12)
@@ -75,7 +75,8 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - 320 px check: `e2e/a11y.spec.ts` also runs at 320 px and fails if any page is wider than the screen; the modal Close button no longer shrinks beside a long title.
 - V2 drug details done: `lib/drugs/dpd.ts` (Health Canada DPD client, `"use cache: remote"`, no `drug_info_cache` table), Drug details modal `?drug=<DIN>` (`components/drug-details.tsx`, over the medication modal), name/DIN lookup in Add medication via `GET /api/drugs`, seeded Atorvastatin has a real DIN, `e2e/drugs.spec.ts`. `Modal` closes when Next hides its page. Decision X.
 - Refill offers "I got more" (adds to what's left) or "Count what I have" (decision Y).
-- Next step: V2, scan the DIN.
+- V2 scan the DIN done: `/medications/scan` (`components/din-scanner.tsx`, full screen on phones; tap to freeze the frame or "Use the camera app", then `lib/scan/read.ts` reads twice with `tesseract.js` in a Web Worker (overview, then each DIN-ish line zoomed and contrast-stretched) and outlines the numbers, DIN in green, files self-hosted in `public/tesseract/` by `scripts/copy-tesseract.mjs`), pure `lib/scan/din.ts`, "Is this your medication?" with `?din=` (+ `&fix=1`), then Add medication `?add=1&din=` filled on the server. `e2e/scan.spec.ts` fakes the camera with a canvas so OCR really runs. Decision Z.
+- Next step: V3, pharmacies near you.
 
 ## Stack
 
@@ -106,7 +107,7 @@ npm run dev            # local dev
 npm run build          # production build
 npm run lint
 npm run test           # vitest
-npm run test:e2e       # playwright: layout, a11y (axe), the V1 flow, the demo and slide animations (needs `next start -p 3123` + seeded dev DB)
+npm run test:e2e       # playwright: layout, a11y (axe), the V1 flow, the demo, slide animations, drug details and scanning (needs `next start -p 3123` + seeded dev DB)
 npm run brand:build    # regenerate public/brand/ icons (SVG + PNG) from components/Cek.tsx
 npx drizzle-kit generate   # create a migration from lib/db/schema.ts
 npx drizzle-kit migrate    # apply migrations to DATABASE_URL

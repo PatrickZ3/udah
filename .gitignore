@@ -47,3 +47,6 @@ next-env.d.ts
 /e2e/.snapshots/
 /playwright-report/
 /design-snapshot.zip
+
+# tesseract OCR files, copied from node_modules (scripts/copy-tesseract.mjs)
+/public/tesseract/

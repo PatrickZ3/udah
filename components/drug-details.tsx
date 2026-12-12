@@ -40,15 +40,6 @@ export async function DrugDetails({ din, timeZone }: { din: string; timeZone: st
 }
 
 function Details({ info, timeZone }: { info: DrugInfo; timeZone: string }) {
-  // Core rule 9: every value below is Health Canada's text, unchanged.
-  const rows: [string, string[]][] = [
-    [info.ingredients.length > 1 ? "Active ingredients" : "Active ingredient", info.ingredients.map((i) => [i.name, i.strength].filter(Boolean).join(" "))],
-    ["Form", info.forms],
-    ["Taken by", info.routes],
-    ["Drug class (ATC)", info.atc],
-    ["Manufacturer", info.company ? [info.company] : []],
-    ["Schedule", info.schedules],
-  ];
   return (
     <>
       <h3 className="text-2xl font-bold text-balance break-words">{[info.brandName, info.descriptor].filter(Boolean).join(" ")}</h3>
@@ -62,21 +53,7 @@ function Details({ info, timeZone }: { info: DrugInfo; timeZone: string }) {
         {info.status && <li className="rounded-full border border-border bg-surface px-3 py-1">{info.status}</li>}
       </ul>
 
-      <section aria-label="Product information" className={card}>
-        <dl className="divide-y divide-border">
-          {rows.map(([label, values]) => (
-            <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-3 first:pt-0">
-              <dt className="text-ink-muted">{label}</dt>
-              <dd className="text-right break-words">
-                {values.length ? values.map((v) => <span key={v} className="block">{v}</span>) : <span className="text-ink-muted">Not listed</span>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="border-t border-border pt-3 text-sm text-ink-muted">
-          Source: Health Canada Drug Product Database. Retrieved {retrieved(info.fetchedAt, timeZone)}.
-        </p>
-      </section>
+      <ProductFacts info={info} timeZone={timeZone} />
 
       <section aria-labelledby="monograph-h" className={`${card} flex flex-col gap-3`}>
         <h2 id="monograph-h" className="text-xl font-bold">
@@ -91,5 +68,35 @@ function Details({ info, timeZone }: { info: DrugInfo; timeZone: string }) {
         </a>
       </section>
     </>
+  );
+}
+
+/** Health Canada's facts for a product, with source and retrieval date. Also on the scan confirm screen. */
+export function ProductFacts({ info, timeZone, className = "" }: { info: DrugInfo; timeZone: string; className?: string }) {
+  // Core rule 9: every value below is Health Canada's text, unchanged.
+  const rows: [string, string[]][] = [
+    [info.ingredients.length > 1 ? "Active ingredients" : "Active ingredient", info.ingredients.map((i) => [i.name, i.strength].filter(Boolean).join(" "))],
+    ["Form", info.forms],
+    ["Taken by", info.routes],
+    ["Drug class (ATC)", info.atc],
+    ["Manufacturer", info.company ? [info.company] : []],
+    ["Schedule", info.schedules],
+  ];
+  return (
+    <section aria-label="Product information" className={`${card} ${className}`}>
+      <dl className="divide-y divide-border">
+        {rows.map(([label, values]) => (
+          <div key={label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 py-3 first:pt-0">
+            <dt className="text-ink-muted">{label}</dt>
+            <dd className="text-right break-words">
+              {values.length ? values.map((v) => <span key={v} className="block">{v}</span>) : <span className="text-ink-muted">Not listed</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="border-t border-border pt-3 text-sm text-ink-muted">
+        Source: Health Canada Drug Product Database. Retrieved {retrieved(info.fetchedAt, timeZone)}.
+      </p>
+    </section>
   );
 }

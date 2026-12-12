@@ -125,6 +125,15 @@ for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, {
       await expect(page.getByRole("dialog").getByRole("heading", { name: /ATORVASTATIN/ })).toBeVisible();
       await expectAccessible(page, "Drug details");
 
+      // No camera in headless Chromium, so this checks the scanner's "type it instead" state.
+      await page.goto("/medications/scan");
+      await expect(page.getByRole("heading", { name: "Scan the DIN" })).toBeVisible();
+      await expectAccessible(page, "Scan the DIN");
+
+      await page.goto("/medications/scan?din=02295288");
+      await expect(page.getByRole("heading", { level: 2, name: /ATORVASTATIN/ })).toBeVisible();
+      await expectAccessible(page, "Is this your medication?");
+
       await page.goto("/reminders");
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await expectAccessible(page, "Turn on reminders");
