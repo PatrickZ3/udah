@@ -165,3 +165,11 @@
     min-height: 1.5em;
   }
 }
+
+/* Scan the DIN is full screen on phones, like a camera app. The page fade puts pages in
+   their own stacking context, so the scanner's z-index can't rise above the nav; hide it instead. */
+@media (width < 48rem) {
+  body:has([data-scanner]) nav[aria-label="Main"] {
+    display: none;
+  }
+}

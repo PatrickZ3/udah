@@ -148,6 +148,7 @@ export function DinScanner() {
   return (
     <section
       aria-labelledby="scan-title"
+      data-scanner
       className="fixed inset-0 z-20 flex flex-col overflow-y-auto bg-[#101814] pt-[env(safe-area-inset-top)] pb-[max(1rem,env(safe-area-inset-bottom))] text-white md:static md:overflow-hidden md:rounded-card md:pt-0 md:pb-0"
     >
       <div className="flex items-center justify-between px-3 pt-2">
