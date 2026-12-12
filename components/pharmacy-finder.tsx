@@ -98,7 +98,8 @@ function Finder() {
       // Nominatim allows one request a second.
       if (Array.isArray(pages[0]) && pages[0].length >= PAGE_LIMIT) {
         await new Promise((r) => setTimeout(r, 1100));
-        pages.push(await fetchJson(searchUrl(query, NEAR_RADIUS_M)));
+        // Optional: if it fails, the first page is still a good answer.
+        pages.push(await fetchJson(searchUrl(query, NEAR_RADIUS_M)).catch(() => []));
       }
       setState({ step: "done", here, places: toPharmacies(pages, here, new Date()) });
     } catch (e) {

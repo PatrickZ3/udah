@@ -94,5 +94,7 @@ describe("toPharmacies", () => {
 
   it("makes a dialable tel: link", () => {
     expect(telHref("+1 (416) 555-0100")).toBe("tel:+14165550100");
+    expect(telHref("+1 416 555 0100 ext. 12")).toBe("tel:+14165550100");
+    expect(telHref("+1-416-555-0100 x12")).toBe("tel:+14165550100");
   });
 });

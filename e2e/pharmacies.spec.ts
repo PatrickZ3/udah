@@ -78,6 +78,36 @@ test("Pharmacies: OpenStreetMap down shows an error, not an empty list", async (
   await expect(page.getByRole("alert").filter({ hasText: /./ })).toHaveText(/Couldn't reach OpenStreetMap/);
 });
 
+test("Pharmacies: a full first page adds a close-by search, and its failure keeps the first results", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation(here);
+  // 40 results (Nominatim's maximum), all ~3 km away, so the close-by search must run.
+  const far = Array.from({ length: 40 }, (_, i) => ({ osm_type: "node", osm_id: 100 + i, lat: "43.6802", lon: "-79.3832", category: "amenity", type: "pharmacy", name: `Far ${i}`, extratags: {} }));
+  const near = [{ osm_type: "node", osm_id: 1, lat: "43.6542", lon: "-79.3832", category: "amenity", type: "pharmacy", name: "Right Here Pharmacy", extratags: {} }];
+  const radii: string[] = [];
+  let secondFails = false;
+  await page.route("https://nominatim.openstreetmap.org/**", (r) => {
+    const box = new URL(r.request().url()).searchParams.get("viewbox")!.split(",").map(Number);
+    radii.push((box[2] - box[0]).toFixed(2));
+    if (radii.length === 1) return r.fulfill({ json: far });
+    return secondFails ? r.fulfill({ status: 429, body: "slow down" }) : r.fulfill({ json: near });
+  });
+  await page.goto("/medications?pharmacies=1");
+  const list = page.getByRole("list", { name: "Pharmacies, nearest first" });
+
+  await page.getByRole("button", { name: "Find pharmacies near me" }).click();
+  await expect(list.getByRole("heading").first()).toHaveText("1. Right Here Pharmacy");
+  await expect(page.getByText("The 15 nearest of 41.")).toBeVisible();
+  expect(radii).toEqual(["0.12", "0.05"]); // 5 km, then 2 km each way
+
+  secondFails = true;
+  radii.length = 0;
+  await page.goto("/medications?pharmacies=1");
+  await page.getByRole("button", { name: "Find pharmacies near me" }).click();
+  await expect(list.getByRole("heading").first()).toHaveText("1. Far 0");
+  await expect(page.getByText(/Couldn't reach OpenStreetMap/)).toBeHidden();
+});
+
 test("Pharmacies: Drug details links here", async ({ page }) => {
   await page.goto("/medications?drug=02295288");
   await page.getByRole("dialog", { name: "Drug details" }).getByRole("link", { name: "Pharmacies near you" }).click();
