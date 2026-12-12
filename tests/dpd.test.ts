@@ -60,6 +60,31 @@ describe("getDrugInfo", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("retries dropped connections, but not HTTP errors", async () => {
+    let drops = 2;
+    mockFetch();
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (drops-- > 0) throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+      return answer(url);
+    });
+    expect(await getDrugInfo("02230711")).toMatchObject({ brandName: "LIPITOR" });
+
+    const calls = mockFetch({}, 500);
+    await expect(getDrugInfo("02230711")).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("gives up after 3 tries when the connection keeps dropping", async () => {
+    let tries = 0;
+    vi.stubGlobal("fetch", async () => {
+      tries++;
+      throw new TypeError("fetch failed");
+    });
+    await expect(getDrugInfo("02230711")).rejects.toThrow("fetch failed");
+    expect(tries).toBe(3);
+  });
+
   it("throws when Health Canada fails, so the error isn't cached", async () => {
     mockFetch({}, 500);
     await expect(getDrugInfo("02230711")).rejects.toThrow();

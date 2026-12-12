@@ -1,34 +1,50 @@
 import { z } from "zod";
 import { formatTimeOfDay } from "@/lib/format";
 
-// Pharmacies near you (F17). Pure: the browser calls Overpass itself (decision AA), so the
-// location never reaches Udah?'s server. Everything here is unit-tested without the network.
+// Pharmacies near you (F17). Pure: the browser calls OpenStreetMap's Nominatim itself (decision AA),
+// so the location never reaches Udah?'s server. Everything here is unit-tested without the network.
 
-// Volunteer-run servers that go down or refuse busy IPs: try the main one, then a mirror.
-export const OVERPASS_URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
 export const SEARCH_RADIUS_M = 5000;
 export const NEAR_RADIUS_M = 2000;
+/** Cities have dozens within 5 km; more pins than this crowd a phone-sized map. */
+export const MAX_SHOWN = 15;
+/** Nominatim returns at most this many; a full page means nearer places may be missing (decision AA). */
+export const PAGE_LIMIT = 40;
 const WALK_M_PER_MIN = 80; // ~4.8 km/h
 
 export type LatLon = { lat: number; lon: number };
 
-/** ~100 m precision is plenty for a 5 km search and shares less with Overpass. */
+/** ~100 m precision is plenty for a 5 km search and shares less with OpenStreetMap. */
 export const roundForQuery = ({ lat, lon }: LatLon): LatLon => ({ lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 });
 
-export function overpassQuery({ lat, lon }: LatLon, radiusM = SEARCH_RADIUS_M): string {
-  return `[out:json][timeout:20];nwr["amenity"="pharmacy"](around:${radiusM},${lat},${lon});out center tags 60;`;
+/** A Nominatim search for pharmacies inside a box `radiusM` each way from `here`. */
+export function searchUrl({ lat, lon }: LatLon, radiusM = SEARCH_RADIUS_M): string {
+  const dLat = radiusM / 111_320;
+  const dLon = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const r = (n: number) => n.toFixed(4);
+  const params = new URLSearchParams({
+    q: "pharmacy",
+    format: "jsonv2",
+    viewbox: [r(lon - dLon), r(lat + dLat), r(lon + dLon), r(lat - dLat)].join(","),
+    bounded: "1",
+    limit: String(PAGE_LIMIT),
+    extratags: "1",
+  });
+  return `https://nominatim.openstreetmap.org/search?${params}`;
 }
 
-// Overpass is outside data: validate before showing any of it.
-const element = z.object({
+// Nominatim is outside data: validate before showing any of it. lat/lon arrive as strings.
+const place = z.object({
+  osm_type: z.string(),
+  osm_id: z.number(),
+  lat: z.coerce.number(),
+  lon: z.coerce.number(),
+  category: z.string(),
   type: z.string(),
-  id: z.number(),
-  lat: z.number().optional(),
-  lon: z.number().optional(),
-  center: z.object({ lat: z.number(), lon: z.number() }).optional(),
-  tags: z.record(z.string(), z.string()).default({}),
+  name: z.string().nullish(),
+  extratags: z.record(z.string(), z.string()).nullish(),
 });
-export const overpassResponse = z.object({ elements: z.array(element) });
+export const searchResponse = z.array(place);
 
 export type Pharmacy = LatLon & {
   id: string;
@@ -50,26 +66,27 @@ export function distanceM(a: LatLon, b: LatLon): number {
 export const walkMinutes = (m: number) => Math.max(1, Math.round(m / WALK_M_PER_MIN));
 export const formatDistance = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
-/** Elements → pharmacies sorted nearest first. `now` is the device's local time (the pharmacies are near it). */
-export function toPharmacies(data: unknown, here: LatLon, now: Date): Pharmacy[] {
-  const { elements } = overpassResponse.parse(data);
-  return elements
-    .flatMap((e) => {
-      const pos = e.lat !== undefined && e.lon !== undefined ? { lat: e.lat, lon: e.lon } : e.center;
-      if (!pos) return [];
-      const phone = (e.tags.phone ?? e.tags["contact:phone"])?.split(";")[0].trim() || null;
-      return [
-        {
-          id: `${e.type}/${e.id}`,
-          name: e.tags.name ?? e.tags.brand ?? "Pharmacy",
-          ...pos,
-          distanceM: distanceM(here, pos),
-          phone,
-          hours: hoursStatus(e.tags.opening_hours, now),
-        },
-      ];
-    })
-    .sort((a, b) => a.distanceM - b.distanceM);
+/** Search results (one or more pages) → pharmacies within the radius, nearest first, no repeats.
+ * `now` is the device's local time (the pharmacies are near it). */
+export function toPharmacies(pages: unknown[], here: LatLon, now: Date): Pharmacy[] {
+  const byId = new Map<string, Pharmacy>();
+  for (const p of pages.flatMap((page) => searchResponse.parse(page))) {
+    if (p.category !== "amenity" || p.type !== "pharmacy") continue;
+    const tags = p.extratags ?? {};
+    const id = `${p.osm_type}/${p.osm_id}`;
+    const distance = distanceM(here, p);
+    if (byId.has(id) || distance > SEARCH_RADIUS_M) continue;
+    byId.set(id, {
+      id,
+      name: p.name || tags.brand || "Pharmacy",
+      lat: p.lat,
+      lon: p.lon,
+      distanceM: distance,
+      phone: (tags.phone ?? tags["contact:phone"])?.split(";")[0].trim() || null,
+      hours: hoursStatus(tags.opening_hours, now),
+    });
+  }
+  return [...byId.values()].sort((a, b) => a.distanceM - b.distanceM);
 }
 
 export const directionsUrl = ({ lat, lon }: LatLon) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;

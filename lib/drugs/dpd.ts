@@ -54,14 +54,29 @@ export type DrugInfo = {
   fetchedAt: string;
 };
 
+const RETRY_DELAYS_MS = [300, 1000];
+
 async function get(path: string, params: Record<string, string>): Promise<unknown> {
   const url = `${BASE}/${path}/?${new URLSearchParams({ ...params, lang: "en", type: "json" })}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+  const res = await fetchWithRetry(url);
   // DPD answers an unknown id with 404 or an empty body; both mean "nothing".
   if (res.status === 404) return [];
   if (!res.ok) throw new Error(`Health Canada DPD ${path}: ${res.status}`);
   const text = await res.text();
   return text.trim() ? JSON.parse(text) : [];
+}
+
+/** Health Canada's server drops connections in bursts (ECONNRESET, seen 2026-12-12); one lookup makes up to
+ * 7 requests and any failure fails the page. Retry network errors only; an HTTP answer is final. */
+async function fetchWithRetry(url: string): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+    } catch (e) {
+      if (attempt >= RETRY_DELAYS_MS.length) throw e;
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+    }
+  }
 }
 
 const list = <T>(schema: z.ZodType<T>, data: unknown): T[] => z.array(schema).parse(Array.isArray(data) ? data : [data]);

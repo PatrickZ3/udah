@@ -8,7 +8,7 @@ const retrieved = (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", year: "numeric" }).format(new Date(iso));
 
 /** Health Canada's data for one DIN, shown in the ?drug=<din> modal (decision X). */
-export async function DrugDetails({ din, timeZone }: { din: string; timeZone: string }) {
+export async function DrugDetails({ din, timeZone, pharmaciesHref }: { din: string; timeZone: string; pharmaciesHref: string }) {
   let info: DrugInfo | null = null;
   let failed = false;
   if (dinSchema.safeParse(din).success) {
@@ -23,7 +23,7 @@ export async function DrugDetails({ din, timeZone }: { din: string; timeZone: st
   return (
     <>
       {info ? (
-        <Details info={info} timeZone={timeZone} />
+        <Details info={info} timeZone={timeZone} pharmaciesHref={pharmaciesHref} />
       ) : (
         <div role={failed ? "alert" : undefined} className={card}>
           {failed ? (
@@ -40,7 +40,7 @@ export async function DrugDetails({ din, timeZone }: { din: string; timeZone: st
   );
 }
 
-function Details({ info, timeZone }: { info: DrugInfo; timeZone: string }) {
+function Details({ info, timeZone, pharmaciesHref }: { info: DrugInfo; timeZone: string; pharmaciesHref: string }) {
   return (
     <>
       <h3 className="text-2xl font-bold text-balance break-words">{[info.brandName, info.descriptor].filter(Boolean).join(" ")}</h3>
@@ -69,7 +69,7 @@ function Details({ info, timeZone }: { info: DrugInfo; timeZone: string }) {
         </a>
       </section>
 
-      <Link href="/pharmacies" className={buttonVariants({ variant: "outline", size: "lg" })}>
+      <Link href={pharmaciesHref} scroll={false} className={buttonVariants({ variant: "outline", size: "lg" })}>
         <MapPin aria-hidden="true" /> Pharmacies near you
       </Link>
     </>

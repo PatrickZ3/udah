@@ -7,10 +7,11 @@ import { buttonVariants } from "@/components/ui/button";
 import {
   directionsUrl,
   formatDistance,
+  MAX_SHOWN,
   NEAR_RADIUS_M,
-  OVERPASS_URLS,
-  overpassQuery,
+  PAGE_LIMIT,
   roundForQuery,
+  searchUrl,
   telHref,
   toPharmacies,
   walkMinutes,
@@ -52,8 +53,29 @@ function locate(): Promise<LatLon> {
   });
 }
 
+async function fetchJson(url: string): Promise<unknown> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`OpenStreetMap search ${res.status}`);
+  return res.json();
+}
+
 /** Pharmacies near you (F17). Location is read once on tap, kept in memory only (core rule 10). */
 export function PharmacyFinder() {
+  return (
+    <>
+      <Finder />
+      <p className="text-ink-muted">
+        Stock and prices aren&rsquo;t shown. Prescription medications are filled at the pharmacy, so call ahead to check they have yours. Places and hours come from{" "}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">
+          &copy; OpenStreetMap contributors<span className="sr-only"> (opens in a new tab)</span>
+        </a>{" "}
+        and may be out of date.
+      </p>
+    </>
+  );
+}
+
+function Finder() {
   const [state, setState] = useState<State>({ step: "idle" });
   const [openNow, setOpenNow] = useState(true);
   const [near, setNear] = useState(false);
@@ -68,19 +90,21 @@ export function PharmacyFinder() {
       return setState({ step: "error", message: (e as Error).message });
     }
     setState({ step: "searching" });
-    // Straight from the browser to Overpass: Udah?'s server never sees the location (decision AA).
-    const body = new URLSearchParams({ data: overpassQuery(roundForQuery(here)) });
-    for (const url of OVERPASS_URLS) {
-      try {
-        const res = await fetch(url, { method: "POST", body, signal: AbortSignal.timeout(25_000) });
-        if (!res.ok) throw new Error(`Overpass ${res.status}`);
-        // Parsing inside the try: a ban or error page comes back as 200 with no elements.
-        return setState({ step: "done", here, places: toPharmacies(await res.json(), here, new Date()) });
-      } catch (e) {
-        console.error(url, e);
+    // Straight from the browser to OpenStreetMap: Udah?'s server never sees the location (decision AA).
+    try {
+      const query = roundForQuery(here);
+      const pages = [await fetchJson(searchUrl(query))];
+      // A full page is ranked by importance, not distance, so nearer places may be missing: also search close by.
+      // Nominatim allows one request a second.
+      if (Array.isArray(pages[0]) && pages[0].length >= PAGE_LIMIT) {
+        await new Promise((r) => setTimeout(r, 1100));
+        pages.push(await fetchJson(searchUrl(query, NEAR_RADIUS_M)));
       }
+      setState({ step: "done", here, places: toPharmacies(pages, here, new Date()) });
+    } catch (e) {
+      console.error(e);
+      setState({ step: "error", message: "Couldn't reach OpenStreetMap right now. Try again in a few minutes." });
     }
-    setState({ step: "error", message: "Couldn't reach OpenStreetMap right now. Try again in a few minutes." });
   }
 
   if (state.step !== "done") {
@@ -97,9 +121,10 @@ export function PharmacyFinder() {
     );
   }
 
-  const shown = state.places
+  const matching = state.places
     .filter((p) => !openNow || p.hours.kind !== "closed")
     .filter((p) => !near || p.distanceM <= NEAR_RADIUS_M);
+  const shown = matching.slice(0, MAX_SHOWN);
 
   return (
     <>
@@ -120,11 +145,14 @@ export function PharmacyFinder() {
           {state.places.length === 0 ? "No pharmacies found within 5 km on OpenStreetMap." : "No pharmacies match these filters. Try turning one off."}
         </p>
       ) : (
+        <>
+        {matching.length > shown.length && <p className="text-ink-muted">The {shown.length} nearest of {matching.length}.</p>}
         <ol aria-label="Pharmacies, nearest first" className="flex flex-col gap-3">
           {shown.map((p, i) => (
             <PharmacyCard key={p.id} place={p} n={i + 1} />
           ))}
         </ol>
+        </>
       )}
     </>
   );
@@ -139,10 +167,10 @@ function PharmacyCard({ place: p, n }: { place: Pharmacy; n: number }) {
           {n}
         </span>
         <div className="flex min-w-0 flex-col">
-          <h2 className="text-[17px] font-bold break-words">
+          <h3 className="text-[17px] font-bold break-words">
             <span className="sr-only">{n}. </span>
             {p.name}
-          </h2>
+          </h3>
           <p className="text-ink-muted">
             {formatDistance(p.distanceM)} · {walkMinutes(p.distanceM)} min walk
           </p>

@@ -51,7 +51,7 @@
 | Push / scheduler | `web-push` (VAPID), hand-written service worker, Upstash QStash |
 | PDF | `@react-pdf/renderer` |
 | Drug data | Health Canada Drug Product Database API |
-| Scanning / maps | `tesseract.js` (in the browser), Leaflet + OpenStreetMap / Overpass |
+| Scanning / maps | `tesseract.js` (in the browser), Leaflet + OpenStreetMap (Nominatim) |
 | Tests | Vitest, React Testing Library, Playwright + axe |
 | Hosting | Vercel |
 

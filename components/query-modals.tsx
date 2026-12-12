@@ -5,6 +5,7 @@ import { DoseSheet } from "@/components/dose-sheet";
 import { DrugDetails } from "@/components/drug-details";
 import { MedicationDetail } from "@/components/medication-detail";
 import { MedicationForm } from "@/components/medication-form";
+import { PharmacyFinder } from "@/components/pharmacy-finder";
 import { UrlModal } from "@/components/modal";
 import { RefillSheet } from "@/components/refill-sheet";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,13 +25,13 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
  * Every sub-screen is a modal driven by the URL, so links, Back and deep links work
  * (decision B). Params can stack: /medications?med=A&edit=A shows Edit, and closing it
  * (dropping `edit`) brings the medication back. Only the topmost one renders:
- *   dose > drug > edit > refill > med > add
+ *   dose > pharmacies > drug > edit > refill > med > add
  * Render inside <Suspense> on any page that links to these.
  */
 export async function QueryModals({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
-  const [dose, drug, edit, refill, med, add] = [one(q.dose), one(q.drug), one(q.edit), one(q.refill), one(q.med), one(q.add)];
-  if (!dose && !drug && !edit && !refill && !med && add !== "1") return null;
+  const [dose, drug, edit, refill, med, add, pharmacies] = [one(q.dose), one(q.drug), one(q.edit), one(q.refill), one(q.med), one(q.add), one(q.pharmacies)];
+  if (!dose && !drug && !edit && !refill && !med && add !== "1" && pharmacies !== "1") return null;
   const user = await requireUser();
 
   if (dose) {
@@ -42,11 +43,20 @@ export async function QueryModals({ searchParams }: { searchParams: Search }) {
     );
   }
 
+  // No user data: the search runs in the browser (decision AA). Stacks on Drug details, so closing returns to it.
+  if (pharmacies === "1") {
+    return (
+      <UrlModal key="pharmacies" param="pharmacies" title="Pharmacies near you">
+        <PharmacyFinder />
+      </UrlModal>
+    );
+  }
+
   // Public Health Canada data, so any DIN may be shown; opened from a medication, closing returns to it.
   if (drug) {
     return (
       <UrlModal key={`drug-${drug}`} param="drug" title="Drug details">
-        <DrugDetails din={drug} timeZone={user.timezone} />
+        <DrugDetails din={drug} timeZone={user.timezone} pharmaciesHref={`/medications?${new URLSearchParams({ ...(med && { med }), drug, pharmacies: "1" })}`} />
       </UrlModal>
     );
   }
