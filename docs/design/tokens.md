@@ -49,7 +49,7 @@ Never show a status by colour alone. Always add a word or an icon (taken ✓, sk
 ## Spacing
 
 - 4px base: 2, 4, 6, 8, 10, 12, 16, 18, 20, 24.
-- Screen padding: 24px top, 20px sides, 96px bottom (clears the bottom nav).
+- Screen padding: 24px top, 20px sides, bottom clears the floating phone nav: `max(104px, 80px + safe-area-inset-bottom)`.
 - Gap between cards: 18px. Inside cards: 8–12px.
 - Card padding: 16px, or 14px 16px for compact rows.
 
@@ -67,7 +67,7 @@ Never show a status by colour alone. Always add a word or an icon (taken ✓, sk
 - **Secondary button:** white background, 1px `border-strong`, `ink` text.
 - **Soft button (Snooze):** `primary-soft` background, 2px `primary` border, `primary` text.
 - **Refill banner:** `warning-bg` with a `warning-border` border, warning icon and text, and a "Refill" link in `warning-ink-strong`.
-- **Bottom nav (phone):** fixed, white, 4 items with icon and label. Desktop uses a sidebar and two columns instead.
+- **Bottom nav (phone):** floating white pill (12px from the sides, radius 36px, 1px `border`, soft shadow), 12px above the bottom or 12px into the iPhone home-indicator inset; 5 items, each icon + word. Current page: `primary-tint` pill with a thin `primary` ring. Desktop uses a sidebar and two columns instead.
 - **Cek:** SVG component with `mood` and `size` props (see `source/Cek.html` and `source/CekKit.html`). Always paired with words, and kept out of serious moments.
 
 ## Layout

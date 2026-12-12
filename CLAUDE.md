@@ -71,7 +71,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1.5 Insights done: `/insights?range=14|30|90|all`, pure `lib/adherence.ts` (missed doses count against "recorded doses taken"), div bars sized to the span (day / week / month) that slide in on a range switch, by medication + time-of-day sentence, skip reasons, side-effect counts. No Recharts. Decision V.
 - V1.5 doctor report done: `/report?range=30|90` or `?from=&to=`, preview card + Include toggles (`?effects=0`, `?notes=0`), `GET /api/report/pdf` (`@react-pdf/renderer`, download only, `no-store`), Print via `print:hidden`, pure `lib/report.ts` + `lib/report-load.ts`, "Doctor report" in the nav, flow e2e downloads the PDF. Decision W.
 - Slide animations done: the Insights range slides in from the tab's side (`components/range-slide.tsx`, replacing the fade + growing bars), the range / report-period pill and Today's week-strip day slide, the report slides on a tab change, and a main-nav click slides the new page in once its content has loaded (`lib/nav-slide.ts` + `app/(app)/template.tsx`, which now holds the disclaimer; page fallbacks use `components/loading.tsx`). All `motion-safe:` only; `e2e/slide.spec.ts` checks them with motion allowed. Decision V updated.
-- Phone nav: five pages fit on one line; Sign out moved to the Settings profile card on phones (sidebar keeps it from md up, `components/sign-out-button.tsx`).
+- Phone nav: a floating white pill above the home indicator (current page = tint + thin green ring); five pages fit on one line; Sign out moved to the Settings profile card on phones (sidebar keeps it from md up, `components/sign-out-button.tsx`).
 - 320 px check: `e2e/a11y.spec.ts` also runs at 320 px and fails if any page is wider than the screen; the modal Close button no longer shrinks beside a long title.
 - Next step: V2, drug details from Health Canada DPD (+ auto-fill Add medication).
 
@@ -221,7 +221,7 @@ Web push on iOS works only after the user adds the site to the Home Screen (Safa
 **Safe areas (notch, Dynamic Island, home indicator).** Apple's rule: keep controls inside the safe area; backgrounds may run edge to edge. On the web:
 
 - `app/layout.tsx` sets `viewportFit: "cover"`. Without it iOS reports every `env(safe-area-inset-*)` as 0.
-- Anything fixed or sticky to the bottom on phones adds `env(safe-area-inset-bottom)` to its padding or offset (about 34 px on Face ID iPhones, 0 on Home-button ones and most desktops): the phone nav pads by it, `main` and the Add medication save bar clear `nav + inset`. Modals already use `pb-[max(1.25rem,env(safe-area-inset-bottom))]`.
+- Anything fixed or sticky to the bottom on phones adds `env(safe-area-inset-bottom)` to its padding or offset (about 34 px on Face ID iPhones, 0 on Home-button ones and most desktops): the phone nav floats at `max(12px, inset − 12px)` (just above the indicator), and `main`, the toast and the Add medication save bar clear it with `max(fixed, calc(… + inset))`. Modals already use `pb-[max(1.25rem,env(safe-area-inset-bottom))]`.
 - In landscape the notch side has a left/right inset (~47 px); the md+ sidebar pads `env(safe-area-inset-left)`.
 - Top: we don't use `apple-mobile-web-app-status-bar-style: black-translucent`, so content never sits under the status bar. If that ever changes, pad the top with `env(safe-area-inset-top)`.
 - Always write `env(...)` inside `calc()`/`max()` with a base value, so non-iOS (inset 0) keeps the normal spacing.
