@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import type { FormState } from "@/actions/medications";
 import { Choice, choiceClass } from "@/components/choice";
 import { Button } from "@/components/ui/button";
+import { FieldHint } from "@/components/field-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDrugSearch } from "@/hooks/use-drug-search";
@@ -239,25 +240,27 @@ export function MedicationForm({
 
       <div className="grid grid-cols-2 gap-3">
         <Field id="startDate" label="Start date">
-          <Input id="startDate" name="startDate" type="date" defaultValue={defaults.startDate} aria-describedby="startDate-hint" required />
+          <FieldHint id="startDate-hint" hint="Started before today? Pick that date to log the earlier days.">
+            <Input id="startDate" name="startDate" type="date" defaultValue={defaults.startDate} aria-describedby="startDate-hint" required />
+          </FieldHint>
         </Field>
         <Field id="endDate" label="End date (optional)">
           <Input id="endDate" name="endDate" type="date" defaultValue={defaults.endDate} />
         </Field>
-        <p id="startDate-hint" className="col-span-2 text-ink-muted">
-          Started before today? Pick that date to log the earlier days.
-        </p>
       </div>
 
       <Field id="instructions" label="Directions from your label (optional)">
-        <Input id="instructions" name="instructions" defaultValue={defaults.instructions} maxLength={500} placeholder="e.g. every 6 hours, with food" aria-describedby="instructions-hint" />
-        <p id="instructions-hint" className="text-ink-muted">
-          Copy them from your pharmacy label or what your doctor told you. Udah? never suggests doses.
-        </p>
+        <FieldHint id="instructions-hint" hint="Copy them from your pharmacy label or what your doctor told you.">
+          <Input id="instructions" name="instructions" defaultValue={defaults.instructions} maxLength={500} placeholder="e.g. every 6 hours, with food" aria-describedby="instructions-hint" />
+        </FieldHint>
       </Field>
-      <Field id="din" label="DIN (optional, 8 digits on the label)">
-        <Input id="din" name="din" value={din} onChange={(e) => setDin(e.target.value)} inputMode="numeric" pattern="\d{8}" maxLength={8} />
+      <Field id="din" label="DIN (optional)">
+        <FieldHint id="din-hint" hint="The 8 digits after “DIN” on your pharmacy label.">
+          <Input id="din" name="din" value={din} onChange={(e) => setDin(e.target.value)} inputMode="numeric" pattern="\d{8}" maxLength={8} aria-describedby="din-hint" />
+        </FieldHint>
       </Field>
+      {/* Stays visible, not a bubble: part of the "records what you report, not medical advice" rule. */}
+      <p className="text-ink-muted">Udah? never suggests doses.</p>
 
       {state.error && (
         <p role="alert" className="font-bold text-missed-strong">

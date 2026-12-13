@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { logDose, type DoseFormState } from "@/actions/doses";
 import { chipClass, Choice } from "@/components/choice";
 import { Button } from "@/components/ui/button";
+import { FieldHint } from "@/components/field-hint";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
@@ -61,15 +62,17 @@ export function LogDoseForm({ onSaved, ...props }: LogDoseFormProps) {
           {/* The server only trusts this time after checking it isn't in the future or too early. */}
           <input type="hidden" name="when" value="other" />
           <div className="flex gap-2">
-            <Input
-              id="takenAtLocal"
-              name="takenAtLocal"
-              type="datetime-local"
-              value={takenAt}
-              onChange={(e) => setTakenAt(e.target.value)}
-              required
-              aria-describedby="taken-help"
-            />
+            <FieldHint id="taken-help" hint="Logging later? Pick the real time so your history stays accurate." className="min-w-0 flex-1">
+              <Input
+                id="takenAtLocal"
+                name="takenAtLocal"
+                type="datetime-local"
+                value={takenAt}
+                onChange={(e) => setTakenAt(e.target.value)}
+                required
+                aria-describedby="taken-help"
+              />
+            </FieldHint>
             <Button type="button" variant="outline" onClick={() => setTakenAt(props.nowLocal)}>
               Now
             </Button>
@@ -77,9 +80,6 @@ export function LogDoseForm({ onSaved, ...props }: LogDoseFormProps) {
           <Button type="button" variant="link" className="self-start px-0" onClick={() => setTakenAt(props.scheduledLocal)}>
             Use the scheduled time
           </Button>
-          <p id="taken-help" className="text-ink-muted">
-            Logging later? Pick the real time so your history stays accurate.
-          </p>
         </div>
       ) : (
         <fieldset>
@@ -163,7 +163,6 @@ function SideEffectFields({ initial }: { initial: SideEffectInput[] }) {
     <>
       <fieldset>
         <legend className="mb-3 text-lg font-bold">Any side effects? (optional)</legend>
-        <p className="mb-3 text-ink-muted">Pick all that apply.</p>
         <div className="flex flex-wrap gap-3">
           {SIDE_EFFECT_CHOICES.map((c) => (
             <Choice

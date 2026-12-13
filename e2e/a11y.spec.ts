@@ -188,3 +188,28 @@ test("keyboard: every stop on Today shows focus, and the dose modal opens and cl
   await expect(dialog).toBeHidden();
   await expect(page).not.toHaveURL(/dose=/);
 });
+
+test("field hints float on focus without moving anything, and Esc hides one without closing the modal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto("/medications?add=1");
+  const dialog = page.getByRole("dialog");
+  const hint = dialog.getByRole("tooltip", { includeHidden: true }).filter({ hasText: "Started before today?" });
+  const field = dialog.getByLabel("Start date");
+  const below = dialog.getByLabel("Directions from your label (optional)");
+  // The gap between the field and the one under it (focus may scroll the modal, so not page positions).
+  const gap = async () => (await below.boundingBox())!.y - (await field.boundingBox())!.y;
+  await expect(hint).toBeHidden();
+  const before = await gap();
+
+  await field.focus();
+  await expect(hint).toBeVisible();
+  expect(await gap(), "the bubble floats: the field under it stays put").toBe(before);
+  await expect(field).toHaveAccessibleDescription(/Started before today\?/);
+
+  await page.keyboard.press("Escape");
+  await expect(hint).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
