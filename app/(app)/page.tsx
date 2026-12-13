@@ -80,10 +80,12 @@ async function Today({ searchParams }: { searchParams: Search }) {
   const onDay = (i: DoseItem) => i.scheduledFor >= dayStart && i.scheduledFor < dayEnd;
   const todays = items.filter(onDay);
   const beforeStart = all.filter((i) => isUntracked(i) && onDay(i));
-  // Missed = an earlier day's dose. One logged today (by the one-tap "Mark taken" or otherwise) stays
-  // listed until midnight, so the user can still add details to it.
+  // Missed = an earlier day's dose. Once logged today (the one-tap "Mark taken" or otherwise) it moves
+  // under today's doses and stays there until midnight, so the user can still add details to it.
   const loggedToday = new Set(events.filter((e) => e.createdAt >= dayStart).map(occurrenceId));
-  const missed = isToday ? items.filter((i) => i.scheduledFor >= prevDayStart && i.scheduledFor < dayStart && (!isRecorded(i) || loggedToday.has(i.id))) : [];
+  const yesterdays = isToday ? items.filter((i) => i.scheduledFor >= prevDayStart && i.scheduledFor < dayStart) : [];
+  const missed = yesterdays.filter((i) => !isRecorded(i));
+  const caughtUp = yesterdays.filter((i) => isRecorded(i) && loggedToday.has(i.id));
   const days = summariseDays(
     items.filter((i) => i.scheduledFor >= weekStart),
     tz,
@@ -166,11 +168,16 @@ async function Today({ searchParams }: { searchParams: Search }) {
 
           {/* @container: dose cards lay out by their own width (row when wide enough), not the viewport. */}
           <div data-testid="today-list" className="@container flex flex-col gap-7 lg:col-start-1 lg:row-span-3 lg:row-start-2">
-            {missed.length > 0 && <MissedCheckIn items={missed} tz={tz} soundEnabled={settings.soundEnabled} />}
+            {missed.length > 0 && (
+              <YesterdaySection id="missed-h" title="Did you miss any?" items={missed} tz={tz} soundEnabled={settings.soundEnabled} />
+            )}
             {(todays.length > 0 || beforeStart.length === 0) && (
               <TodaySection id="your-meds" title="Did you take your meds?" className={missed.length > 0 ? "" : "lg:border-t-0 lg:pt-0"}>
                 <TodaySlots items={todays} tz={tz} now={now} soundEnabled={settings.soundEnabled} linkPrefix={linkPrefix} isToday={isToday} dateKey={dateKey} />
               </TodaySection>
+            )}
+            {caughtUp.length > 0 && (
+              <YesterdaySection id="caught-up-h" title="Logged from yesterday" items={caughtUp} tz={tz} soundEnabled={settings.soundEnabled} />
             )}
             <BeforeStartList items={beforeStart} tz={tz} linkPrefix={linkPrefix} />
           </div>
@@ -327,12 +334,12 @@ function HeadsUp({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Doses from yesterday that weren't logged. "Mark taken" is one tap at the scheduled time (no form);
- * the card then stays until midnight with "Add details". Either answer keeps the record honest.
+ * Yesterday's doses: unlogged ones on top ("Mark taken" is one tap at the scheduled time, no form;
+ * "I missed it" asks why), and the ones logged today below today's doses, with "Add details".
  */
-function MissedCheckIn({ items, tz, soundEnabled }: { items: DoseItem[]; tz: string; soundEnabled: boolean }) {
+function YesterdaySection({ id, title, items, tz, soundEnabled }: { id: string; title: string; items: DoseItem[]; tz: string; soundEnabled: boolean }) {
   return (
-    <TodaySection id="missed-h" title="Did you miss any?">
+    <TodaySection id={id} title={title}>
       <ul className="flex flex-col gap-3">
         {items.map((i) => {
           const label = medLabel(i.medication);
