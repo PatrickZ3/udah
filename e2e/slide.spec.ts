@@ -50,9 +50,12 @@ test("Doctor report: the period pill slides and the report slides in", async ({ 
 });
 
 test("Today: the selected day's pill slides along the week strip", async ({ page }) => {
-  await signInAndListen(page, "/");
-  await page.getByRole("list", { name: "This week" }).getByRole("link").first().click();
-  await page.waitForURL(/date=/);
+  // Last week, so every day is a link whatever weekday today is.
+  await signInAndListen(page, "/?date=" + new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10));
+  const days = page.getByRole("list", { name: "This week" }).getByRole("link");
+  const target = (await days.first().getAttribute("aria-current")) ? days.last() : days.first();
+  await target.click();
+  await expect(target).toHaveAttribute("aria-current", "date");
   await expect.poll(() => pillMoves(page)).toBeGreaterThan(0);
 });
 
@@ -65,4 +68,13 @@ test("Main nav: the new page fades in once its content has loaded", async ({ pag
     await page.waitForURL(url);
     await expect.poll(() => lastAnimation(page)).toBe("page-fade");
   }
+});
+
+test("Today: going back a week slides the strip in from the left", async ({ page }) => {
+  await signInAndListen(page, "/");
+  const strip = page.getByRole("list", { name: "This week" });
+  await strip.getByRole("link").first().focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForURL(/date=/);
+  await expect.poll(() => lastAnimation(page)).toBe("slide-from-left");
 });
