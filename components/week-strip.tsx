@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DayStatusIcon } from "@/components/day-status";
+import { RangeSlide } from "@/components/range-slide";
 import type { DayState } from "@/lib/schedule/items";
 
 export type StripDay = {
@@ -22,6 +23,7 @@ const CELL = "h-[78px] w-full max-w-16 min-w-11 rounded-[16px]";
 // Which weekday the pill was last on. Module-level: a ?date= navigation can remount the strip
 // (Today's Suspense boundary streams it in again), so state alone would forget it.
 let lastSelected: number | null = null;
+let lastWeek: string | null = null;
 
 /**
  * Sunday–Saturday on Today. Swipe (phone) or ←/→ (keyboard, while focus is in the strip) moves
@@ -33,16 +35,21 @@ export function WeekStrip({ days, prevHref, nextHref, children }: { days: StripD
   const go = (href: string | null) => href && router.push(href, { scroll: false });
   // The selected day's pill slides from the last selected weekday, like the range tabs. motion-safe: only.
   const selected = days.findIndex((d) => d.selected);
-  const [pos, setPos] = useState(() => lastSelected ?? selected);
+  // A new week slides in as a whole (RangeSlide), so the pill starts on its day instead of sliding too.
+  const week = days[0].key;
+  const weekIndex = Date.parse(`${week}T00:00:00Z`) / 86_400_000;
+  const [pos, setPos] = useState(() => (lastWeek === week ? (lastSelected ?? selected) : selected));
   useEffect(() => {
     lastSelected = selected;
+    lastWeek = week;
     const frame = requestAnimationFrame(() => setPos(selected));
     return () => cancelAnimationFrame(frame);
-  }, [selected]);
+  }, [selected, week]);
 
   return (
     <div className="flex items-center gap-3">
-      <div className="relative flex-1">
+      <div className="min-w-0 flex-1">
+      <RangeSlide key={week} group="week-strip" index={weekIndex} className="relative">
         {selected >= 0 && (
           <span
             aria-hidden="true"
@@ -74,6 +81,7 @@ export function WeekStrip({ days, prevHref, nextHref, children }: { days: StripD
           </li>
         ))}
       </ul>
+      </RangeSlide>
       </div>
       {children}
     </div>
