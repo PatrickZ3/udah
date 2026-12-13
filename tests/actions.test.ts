@@ -46,7 +46,7 @@ vi.mock("next/navigation", () => ({
 const { takeNow, logDose, snoozeDose, clearDose } = await import("@/actions/doses");
 const { setSoundEnabled, saveReminderSettings, setTimezone, deleteAccount } = await import("@/actions/settings");
 const { savePushSubscription, removePushDevice, sendTestReminder } = await import("@/actions/push");
-const { createMedication, updateMedication, setSupplyCount } = await import("@/actions/medications");
+const { createMedication, updateMedication, setSupplyCount, setArchived } = await import("@/actions/medications");
 
 const as = (id: string) => (session.user = { id, timezone: "America/Toronto" });
 
@@ -195,12 +195,15 @@ describe("dose actions", () => {
     expect((await getDoseEvents("b", day.from, day.to))[0].sideEffects).toEqual([{ name: "Headache", severity: "mild" }]);
   });
 
-  it("snooze writes a snooze, never a dose event", async () => {
+  it("snooze writes a snooze, never a dose event; a logged dose can't be snoozed", async () => {
     const { scheduleId } = await userWithSchedule("a");
     as("a");
-    await snoozeDose(occurrenceId({ scheduleId, scheduledFor: yesterday8am() }), 30);
+    const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
+    expect(await snoozeDose(id, 30)).toBe(true);
     expect(await db.$count(s.doseSnoozes)).toBe(1);
     expect(await db.$count(s.doseEvents)).toBe(0);
+    await takeNow(id);
+    expect(await snoozeDose(id, 30)).toBe(false);
   });
 });
 
@@ -330,6 +333,26 @@ describe("medication actions", () => {
     await expect(updateMedication(medicationId, {}, medForm("20:00"))).rejects.toThrow("REDIRECT");
     expect(await db.$count(s.schedules, eq(s.schedules.medicationId, medicationId))).toBe(2);
     expect(await db.$count(s.doseEvents)).toBe(1);
+  });
+
+  it("restoring a stopped medication keeps the stopped days stopped", async () => {
+    const { medicationId } = await userWithSchedule("a");
+    const stop = yesterday8am();
+    await db.update(s.medications).set({ archivedAt: new Date(stop.getTime() - 86_400_000) }).where(eq(s.medications.id, medicationId));
+    as("a");
+    await setArchived(medicationId, false);
+    const rows = await db.select().from(s.schedules).where(eq(s.schedules.medicationId, medicationId));
+    expect(rows).toHaveLength(2);
+    const items = buildDoseItems({
+      meds: [await getMedication("a", medicationId)],
+      events: [],
+      from: new Date(stop.getTime() - 3_600_000),
+      to: new Date(stop.getTime() + 3_600_000),
+      timeZone: "America/Toronto",
+      now: new Date(),
+      missedAfterMin: 120,
+    });
+    expect(items).toEqual([]); // yesterday 8 AM was during the stop: no missed dose
   });
 
   it("A cannot edit B's medication", async () => {
@@ -539,6 +562,20 @@ describe("settings", () => {
     session.user = { id: "a", timezone: "America/Vancouver" };
     expect(await setTimezone("America/Toronto")).toBe(true);
     expect(await next48h(medicationId)).toHaveLength(2);
+  });
+
+  it("changing zone east and back west the same day neither doubles nor loses a dose", async () => {
+    const { medicationId, scheduleId } = await userWithSchedule("a");
+    await db.batch([
+      db.update(s.user).set({ timezone: "America/Vancouver" }).where(eq(s.user.id, "a")),
+      db.update(s.schedules).set({ timezone: "America/Vancouver", timeOfDay: "23:30" }).where(eq(s.schedules.id, scheduleId)),
+    ]);
+    session.user = { id: "a", timezone: "America/Vancouver" };
+    expect(await setTimezone("America/Toronto")).toBe(true);
+    session.user = { id: "a", timezone: "America/Toronto" };
+    expect(await setTimezone("America/Vancouver")).toBe(true);
+    const doses = await next48h(medicationId);
+    expect(doses.map((d) => new TZDate(d.scheduledFor, "America/Vancouver").toTimeString().slice(0, 5))).toEqual(["23:30", "23:30"]);
   });
 
   it("editing a schedule on the day of a zone change applies from now, not from the switch midnight", async () => {

@@ -14,8 +14,8 @@ import { isValidTimeZone } from "@/lib/validation/timezone";
 // so the rate limits (decision S) and zone versioning (decision R) can't be skipped.
 
 function assertTimeZone(tz: unknown) {
-  // The API endpoints are public, so a direct POST could skip our form's
-  // validation; checking here covers every path that writes a user.
+  // Defence in depth: whatever auth.api.* caller writes a user (now or later),
+  // the zone is checked here, not only in our forms.
   if (tz !== undefined && (typeof tz !== "string" || !isValidTimeZone(tz))) {
     throw new APIError("BAD_REQUEST", { message: "Unknown timezone" });
   }

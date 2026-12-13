@@ -160,11 +160,28 @@ export async function updateMedication(id: string, _prev: FormState, formData: F
 
 export async function setArchived(id: string, archived: boolean): Promise<void> {
   const user = await requireUser();
-  await getMedication(user.id, id);
-  await db
+  const med = await getMedication(user.id, id);
+  const setMed = db
     .update(medications)
     .set({ archivedAt: archived ? new Date() : null })
     .where(and(eq(medications.id, id), eq(medications.userId, user.id)));
+  const current = currentSchedules(med);
+  if (archived || !med.archivedAt || current.length === 0) {
+    await setMed;
+  } else {
+    // Restoring: the stopped days must stay stopped (History, Insights and the report end a
+    // stopped medication at archived_at), so the schedule is versioned like an edit: the current
+    // rows end at the old stop time and copies run from now.
+    const now = new Date();
+    await db.batch([
+      setMed,
+      db
+        .update(schedules)
+        .set({ effectiveTo: med.archivedAt })
+        .where(and(eq(schedules.userId, user.id), inArray(schedules.id, current.map((r) => r.id)))),
+      db.insert(schedules).values(current.map((r) => ({ ...r, id: undefined, createdAt: undefined, timezone: user.timezone, effectiveFrom: now, effectiveTo: null }))),
+    ]);
+  }
   revalidatePath("/", "layout");
   if (archived) redirect("/medications");
 }

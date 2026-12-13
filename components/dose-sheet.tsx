@@ -27,10 +27,11 @@ export function DoseSheet({ view }: { view: DoseView | null }) {
   const id = view.occurrenceId;
   const sameDay = localDateKeyOf(view.scheduledFor, tz) === localDateKeyOf(new Date(), tz);
 
+  // `work` returning false means the server refused (a stale sheet): say so instead of the message.
   const run = (work: () => Promise<unknown>, message: string) =>
     startTransition(async () => {
-      await work();
-      showToast(message);
+      const ok = (await work()) !== false;
+      showToast(ok ? message : "This dose was logged or isn't due yet. Nothing was snoozed.");
       close();
     });
 

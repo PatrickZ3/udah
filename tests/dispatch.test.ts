@@ -121,6 +121,8 @@ describe("quickLog", () => {
     await dispatchReminders(plusMin(31)); // follow-up
     const token = pushed[1].payload.token!;
     expect(await quickLog(token, "snooze", plusMin(40))).toEqual({ count: 2 });
+    await dispatchReminders(plusMin(41)); // the pending snooze holds back a re-sent follow-up
+    expect(pushed).toHaveLength(2);
     await dispatchReminders(plusMin(51));
     await dispatchReminders(plusMin(56)); // and only once
     expect(pushed.map((p) => p.payload.body)).toEqual([
@@ -128,6 +130,17 @@ describe("quickLog", () => {
       "Have you taken your 8:00 AM medications?",
       "Have you taken your 8:00 AM medications?",
     ]);
+  });
+
+  it("a snooze running past the follow-up time replaces it", async () => {
+    await userWithTwoMeds("a");
+    await dispatchReminders(plusMin(2));
+    expect(await quickLog(pushed[0].payload.token!, "snooze", plusMin(25))).toEqual({ count: 2 }); // until 8:35
+    await dispatchReminders(plusMin(31)); // follow-up time, snooze still running: nothing
+    expect(pushed).toHaveLength(1);
+    await dispatchReminders(plusMin(36));
+    expect(pushed.map((p) => p.payload.body)).toEqual(["Time for your 8:00 AM medications", "Have you taken your 8:00 AM medications?"]);
+    expect(pushed).toHaveLength(2);
   });
 
   it("a notification's Taken skips a medication archived since", async () => {

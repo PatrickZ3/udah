@@ -44,22 +44,24 @@ export async function setTimezone(timezone: string): Promise<boolean> {
   if (!parsed.success) return false;
   const tz = parsed.data;
   if (tz === user.timezone) return true; // nothing moves, so no new versions
-  const switchAt = localDayStart(new Date(), tz, 1);
+  const now = new Date();
+  const switchAt = localDayStart(now, tz, 1);
 
   const current = await db
     .select()
     .from(schedules)
     .where(and(eq(schedules.userId, user.id), isNull(schedules.effectiveTo)));
-  // Versions that start after the switch have no doses yet: move them, start date included.
-  const later = current.filter((r) => r.effectiveFrom >= switchAt);
-  const running = current.filter((r) => r.effectiveFrom < switchAt);
+  // Versions that haven't started (a new medication's start, or copies from an earlier change still
+  // waiting for its midnight) have no doses yet: move them to this switch, start date included.
+  const later = current.filter((r) => r.effectiveFrom > now);
+  const running = current.filter((r) => r.effectiveFrom <= now);
   const mine = (ids: string[]) => and(eq(schedules.userId, user.id), inArray(schedules.id, ids));
 
   await db.batch([
     db.update(userTable).set({ timezone: tz }).where(eq(userTable.id, user.id)),
-    // A second change before the first one's switch: the versions it closed at that later
-    // midnight must now end at this one, where their moved copies start (no doubled doses).
-    db.update(schedules).set({ effectiveTo: switchAt }).where(and(eq(schedules.userId, user.id), gt(schedules.effectiveTo, switchAt))),
+    // A second change before the first one's switch midnight: the versions it closed at that midnight
+    // now run on to this one, where their moved copies start (no doubled or lost doses either way).
+    db.update(schedules).set({ effectiveTo: switchAt }).where(and(eq(schedules.userId, user.id), gt(schedules.effectiveTo, now))),
     ...later.map((r) =>
       db
         .update(schedules)

@@ -13,7 +13,7 @@ import { WeekStrip, type StripDay } from "@/components/week-strip";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/access";
 import { formatDay, formatLongDay, formatQuantity, formatTime, localHour, medLabel, partOfDay, recordedText } from "@/lib/format";
-import { activeSchedules, getActiveSnoozes, getDoseEvents, getSettings, getUnitsLeft, listMedications } from "@/lib/queries";
+import { activeSchedules, getActiveSnoozes, getDoseEvents, getSettings, getUnitsLeft, listMedicationsForHistory } from "@/lib/queries";
 import { dateKeyStart, localDateKey, occurrenceId } from "@/lib/schedule/expand";
 import { addDays, buildDoseItems, isRecorded, isUntracked, nextDoseSlot, pickDateKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
 import { canLogAt } from "@/lib/schedule/status";
@@ -57,7 +57,10 @@ async function Today({ searchParams }: { searchParams: Search }) {
   const todayKey = localDateKey(now, tz);
   const dateKey = pickDateKey(one((await searchParams).date), todayKey);
   const isToday = dateKey === todayKey;
-  const [settings, meds] = await Promise.all([getSettings(user.id), listMedications(user.id)]);
+  // Stopped medications too (ending at their stop time), so a past day matches History (decision AC).
+  const [settings, meds] = await Promise.all([getSettings(user.id), listMedicationsForHistory(user.id)]);
+  const stopped = new Set(meds.filter((m) => m.archivedAt).map((m) => m.id));
+  const activeCount = meds.length - stopped.size;
 
   // One window covers the week strip (Sun–Sat) and the day before the selected day ("From yesterday").
   const weekKey = addDays(dateKey, -weekdayOf(dateKey));
@@ -84,7 +87,8 @@ async function Today({ searchParams }: { searchParams: Search }) {
   // under today's doses and stays there until midnight, so the user can still add details to it.
   const loggedToday = new Set(events.filter((e) => e.createdAt >= dayStart).map(occurrenceId));
   const yesterdays = isToday ? items.filter((i) => i.scheduledFor >= prevDayStart && i.scheduledFor < dayStart) : [];
-  const missed = yesterdays.filter((i) => !isRecorded(i));
+  // A stopped medication's misses stay in History, but Today doesn't ask about them.
+  const missed = yesterdays.filter((i) => !isRecorded(i) && !stopped.has(i.medication.id));
   const caughtUp = yesterdays.filter((i) => isRecorded(i) && loggedToday.has(i.id));
   const days = summariseDays(
     items.filter((i) => i.scheduledFor >= weekStart),
@@ -93,6 +97,7 @@ async function Today({ searchParams }: { searchParams: Search }) {
   );
   const lowSupply = isToday
     ? meds
+        .filter((m) => !m.archivedAt)
         .map((m) => ({ med: m, supply: supplyStatus(unitsLeft.get(m.id) ?? null, activeSchedules(m, todayKey), settings.refillAlertDays) }))
         .filter((x) => x.supply.refill)
     : [];
@@ -134,7 +139,7 @@ async function Today({ searchParams }: { searchParams: Search }) {
         )}
       </header>
 
-      {meds.length === 0 ? (
+      {activeCount === 0 ? (
         <section className={`${card} flex flex-col items-start gap-4 p-6`}>
           <Cek mood="hello" />
           <h2 className="text-xl font-bold">Hi! Let&apos;s add your first medication.</h2>

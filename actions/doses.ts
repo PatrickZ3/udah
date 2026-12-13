@@ -48,13 +48,14 @@ export type TakeWhen = z.infer<typeof takeWhenSchema>;
  * the dose was logged meanwhile (another tab, the notification): never overwritten, since its
  * Undo would then delete that other record.
  */
-export async function takeNow(occurrenceId: string, when: TakeWhen = "now"): Promise<"ok" | "early" | "already"> {
+export async function takeNow(occurrenceId: string, when: TakeWhen = "now"): Promise<"ok" | "early" | "already" | "before-start"> {
   const user = await requireUser();
   const at = takeWhenSchema.parse(when);
   const { schedule, scheduledFor, beforeStart } = await loadOccurrence(user.id, occurrenceId);
   const now = new Date();
   // Before the start only the full form can log it, since that's where the start can move (decision M).
-  if (beforeStart || !canLogAt(scheduledFor, now)) return "early";
+  if (beforeStart) return "before-start";
+  if (!canLogAt(scheduledFor, now)) return "early";
   // A missed dose can only be from the past, so its scheduled time is never in the future here.
   const takenAt = at === "scheduled" && scheduledFor < now ? scheduledFor : now;
   const inserted = await db
@@ -157,10 +158,13 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
 }
 
 /** Snooze never writes dose_events; the dose stays unconfirmed (decision #4 / A). */
-export async function snoozeDose(occurrenceId: string, minutes: number): Promise<void> {
+export async function snoozeDose(occurrenceId: string, minutes: number): Promise<boolean> {
   const user = await requireUser();
   if (!SNOOZE_MINUTES.includes(minutes as (typeof SNOOZE_MINUTES)[number])) throw new Error("Invalid snooze");
   const { schedule, scheduledFor } = await loadOccurrence(user.id, occurrenceId);
+  // Only a due, unlogged dose (as the sheet offers): an early or logged one has no ping to move.
+  const logged = await db.$count(doseEvents, and(eq(doseEvents.userId, user.id), eq(doseEvents.scheduleId, schedule.id), eq(doseEvents.scheduledFor, scheduledFor)));
+  if (scheduledFor.getTime() > Date.now() || logged > 0) return false;
   const snoozedUntil = new Date(Date.now() + minutes * 60_000);
   await db.batch([
     db
@@ -170,6 +174,7 @@ export async function snoozeDose(occurrenceId: string, minutes: number): Promise
     forgetFollowUp(user.id, schedule.id, scheduledFor),
   ]);
   done();
+  return true;
 }
 
 /** Undo (toast) or "Remove this record": the dose goes back to unconfirmed / missed. */
