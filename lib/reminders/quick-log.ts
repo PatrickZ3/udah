@@ -1,13 +1,23 @@
 import { and, eq } from "drizzle-orm";
 import { NotFoundError } from "@/lib/access";
 import { db } from "@/lib/db/client";
-import { doseEvents, doseSnoozes, user } from "@/lib/db/schema";
+import { doseEvents, doseSnoozes, reminderLog, user } from "@/lib/db/schema";
 import { reminderEnv } from "@/lib/env";
 import { loadOccurrence } from "@/lib/occurrence";
 import { verifyReminderToken } from "@/lib/reminders/token";
 import { canLogAt } from "@/lib/schedule/status";
 
 export const QUICK_SNOOZE_MIN = 10; // one of SNOOZE_MINUTES
+
+/**
+ * The snooze ping is sent as the dose's follow-up (decision #4), so a follow-up that already
+ * went out would block it. Each snooze the user asks for gets its one ping.
+ */
+export function forgetFollowUp(userId: string, scheduleId: string, scheduledFor: Date) {
+  return db
+    .delete(reminderLog)
+    .where(and(eq(reminderLog.userId, userId), eq(reminderLog.scheduleId, scheduleId), eq(reminderLog.scheduledFor, scheduledFor), eq(reminderLog.kind, "follow-up")));
+}
 
 /**
  * A notification's Taken / Snooze, authorised by its signed token alone (decision #8).
@@ -24,7 +34,8 @@ export async function quickLog(token: string, action: "take" | "snooze", now = n
   for (const id of claims.occurrenceIds) {
     try {
       const o = await loadOccurrence(owner.id, id);
-      if (!o.beforeStart && canLogAt(o.scheduledFor, now)) doses.push({ scheduleId: o.schedule.id, scheduledFor: o.scheduledFor });
+      // An archived medication's notification may still be on screen: it no longer logs (the dispatcher skips it too).
+      if (!o.beforeStart && !o.schedule.medication.archivedAt && canLogAt(o.scheduledFor, now)) doses.push({ scheduleId: o.schedule.id, scheduledFor: o.scheduledFor });
     } catch (e) {
       if (!(e instanceof NotFoundError)) throw e; // schedule deleted with its medication since: skip it
     }
@@ -37,6 +48,7 @@ export async function quickLog(token: string, action: "take" | "snooze", now = n
       .insert(doseSnoozes)
       .values(doses.map((d) => ({ userId: owner.id, ...d, snoozedUntil })))
       .onConflictDoUpdate({ target: [doseSnoozes.scheduleId, doseSnoozes.scheduledFor], set: { snoozedUntil } });
+    for (const d of doses) await forgetFollowUp(owner.id, d.scheduleId, d.scheduledFor);
     return { count: doses.length };
   }
 

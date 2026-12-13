@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -57,6 +57,9 @@ export async function setTimezone(timezone: string): Promise<boolean> {
 
   await db.batch([
     db.update(userTable).set({ timezone: tz }).where(eq(userTable.id, user.id)),
+    // A second change before the first one's switch: the versions it closed at that later
+    // midnight must now end at this one, where their moved copies start (no doubled doses).
+    db.update(schedules).set({ effectiveTo: switchAt }).where(and(eq(schedules.userId, user.id), gt(schedules.effectiveTo, switchAt))),
     ...later.map((r) =>
       db
         .update(schedules)

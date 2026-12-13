@@ -27,7 +27,8 @@ self.addEventListener("push", (event) => {
 });
 
 // A button posts the notification's signed token (decision #8). If that fails (expired
-// token, offline), open the app instead so the dose can still be logged there.
+// token, offline) or logs nothing (already logged, archived), open the app instead so the
+// user sees where the dose stands rather than a button that seems to do nothing.
 async function quickLog(action, token) {
   if (!token) return false;
   try {
@@ -36,7 +37,7 @@ async function quickLog(action, token) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action, token }),
     });
-    return res.ok;
+    return res.ok && (await res.json()).count > 0;
   } catch {
     return false;
   }
