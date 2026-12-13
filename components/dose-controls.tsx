@@ -3,16 +3,20 @@
 import { useFeedback } from "@/components/feedback";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import type { TakeWhen } from "@/actions/doses";
 import { useTakeDose } from "@/hooks/use-take-dose";
 import type { DoseStatus } from "@/lib/schedule/status";
 
 // Thin client wrappers: wiring only. Swap the markup freely; keep the hook calls.
 
-export function MarkTakenButton({ occurrenceId, label, soundEnabled }: { occurrenceId: string; label: string; soundEnabled: boolean }) {
+/** One tap, no form. Today's doses say "I took it" (now); a missed dose says "Mark taken" (at its scheduled time). */
+export function TakeButton({ occurrenceId, label, soundEnabled, when }: { occurrenceId: string; label: string; soundEnabled: boolean; when: TakeWhen }) {
   const { take, pending } = useTakeDose(soundEnabled);
+  const text = when === "now" ? "I took it" : "Mark taken";
   return (
-    <Button type="button" className="w-full" disabled={pending} onClick={() => take(occurrenceId)} aria-label={`Mark taken: ${label}`}>
-      {pending ? "Saving…" : "Mark taken"}
+    // The accessible name starts with the visible text (WCAG 2.5.3), then says which dose.
+    <Button type="button" className="w-full" disabled={pending} onClick={() => take(occurrenceId, when)} aria-label={`${text}: ${label}`}>
+      {pending ? "Saving…" : text}
     </Button>
   );
 }

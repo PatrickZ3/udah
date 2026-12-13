@@ -25,9 +25,9 @@ export function RemindersCard() {
   if (!show) return null;
   return (
     <section aria-labelledby="reminders-card-title" className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5">
-      <h2 id="reminders-card-title" className="flex items-center gap-2 text-lg font-bold">
+      <h3 id="reminders-card-title" className="flex items-center gap-2 text-lg font-bold">
         <BellRing aria-hidden="true" className="size-5 text-primary" /> Get a check-in at dose time
-      </h2>
+      </h3>
       <p>One reminder per dose, with no drug names on your lock screen.</p>
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/reminders" className={buttonVariants()}>

@@ -17,7 +17,7 @@ export function ProgressCard({ recorded, total, title, sub }: { recorded: number
         </span>
       </div>
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-bold">{title}</h2>
+        <h3 className="text-xl font-bold">{title}</h3>
         {sub && <p className="text-ink-muted">{sub}</p>}
       </div>
     </section>

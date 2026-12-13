@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useTransition } from "react";
-import { clearDose, takeNow } from "@/actions/doses";
+import { clearDose, takeNow, type TakeWhen } from "@/actions/doses";
 import { useFeedback } from "@/components/feedback";
 import { playSuccess } from "@/lib/sound";
 
@@ -31,15 +31,15 @@ export function useDoseFeedback(soundEnabled: boolean) {
   return { celebrateTaken, showToast };
 }
 
-/** One-tap Taken. */
+/** One-tap Taken: now (today's doses) or at the scheduled time (a missed dose). */
 export function useTakeDose(soundEnabled: boolean) {
   const { celebrateTaken, showToast } = useDoseFeedback(soundEnabled);
   const [pending, startTransition] = useTransition();
 
   const take = useCallback(
-    (occurrenceId: string) =>
+    (occurrenceId: string, when: TakeWhen = "now") =>
       startTransition(async () => {
-        const ok = await takeNow(occurrenceId);
+        const ok = await takeNow(occurrenceId, when);
         if (ok) celebrateTaken(occurrenceId);
         else showToast("This dose can be logged from 1 hour before it's due.");
       }),

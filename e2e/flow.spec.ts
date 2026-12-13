@@ -31,8 +31,10 @@ test("sign up → add medication → mark taken → see it in the recent log, In
   await page.waitForURL(/\/reminders\?first=1/); // first medication → Turn on reminders
 
   await page.goto("/");
-  await page.getByRole("button", { name: new RegExp(`^Mark taken: ${med}`) }).click();
+  await page.getByRole("button", { name: new RegExp(`^I took it: ${med}`) }).click();
   await expect(page.getByText("Marked taken")).toBeVisible();
+  // Logged in one tap; "Add details" stays on the card for side effects or a note.
+  await expect(page.getByRole("link", { name: new RegExp(`^Add details: ${med}`) })).toBeVisible();
 
   await page.goto("/medications");
   await page.getByRole("link", { name: new RegExp(`View history and details.*${med}`) }).click();

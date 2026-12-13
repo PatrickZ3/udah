@@ -103,6 +103,16 @@ describe("dose actions", () => {
     expect(rows[0].status).toBe("taken");
   });
 
+  it("one-tap Mark taken on a missed dose records the scheduled time, and rejects an unknown 'when'", async () => {
+    const { scheduleId } = await userWithSchedule("a");
+    const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
+    as("a");
+    expect(await takeNow(id, "scheduled")).toBe(true);
+    const [row] = await db.select().from(s.doseEvents);
+    expect(row.takenAt?.getTime()).toBe(yesterday8am().getTime());
+    await expect(takeNow(id, "later" as never)).rejects.toThrow();
+  });
+
   it("A cannot log B's dose", async () => {
     await userWithSchedule("a");
     const b = await userWithSchedule("b");

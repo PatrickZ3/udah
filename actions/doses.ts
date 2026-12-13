@@ -38,13 +38,22 @@ function done() {
   revalidatePath("/", "layout");
 }
 
-/** One tap on Today: taken, now. Returns false for a stale tap (more than 1 h early). */
-export async function takeNow(occurrenceId: string): Promise<boolean> {
+const takeWhenSchema = z.enum(["now", "scheduled"]);
+export type TakeWhen = z.infer<typeof takeWhenSchema>;
+
+/**
+ * One tap: taken. "now" for today's doses; "scheduled" for a missed dose from an earlier day,
+ * recorded at its scheduled time. Returns false for a stale tap (more than 1 h early).
+ */
+export async function takeNow(occurrenceId: string, when: TakeWhen = "now"): Promise<boolean> {
   const user = await requireUser();
+  const at = takeWhenSchema.parse(when);
   const { schedule, scheduledFor } = await loadOccurrence(user.id, occurrenceId);
   const now = new Date();
   if (!canLogAt(scheduledFor, now)) return false;
-  await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt: now });
+  // A missed dose can only be from the past, so its scheduled time is never in the future here.
+  const takenAt = at === "scheduled" && scheduledFor < now ? scheduledFor : now;
+  await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt });
   await clearSnooze(schedule.id, scheduledFor);
   done();
   return true;

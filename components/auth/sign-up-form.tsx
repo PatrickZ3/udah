@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useSyncExternalStore } from "react";
 import { signUp, type AuthFormState } from "@/actions/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { FieldHint } from "@/components/field-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -28,6 +29,7 @@ export function SignUpForm() {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">Password</Label>
+        <FieldHint id="password-hint" hint="At least 8 characters.">
         <Input
           id="password"
           name="password"
@@ -38,9 +40,7 @@ export function SignUpForm() {
           maxLength={128}
           aria-describedby="password-hint"
         />
-        <p id="password-hint" className="text-ink-muted">
-          At least 8 characters.
-        </p>
+        </FieldHint>
       </div>
       <input type="hidden" name="timezone" value={timezone} />
 

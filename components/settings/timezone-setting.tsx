@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldHint } from "@/components/field-hint";
 import { useState, useTransition } from "react";
 import { setTimezone } from "@/actions/settings";
 import { Button } from "@/components/ui/button";
@@ -43,8 +44,9 @@ export function TimezoneSetting({ timezone }: { timezone: string }) {
       <label htmlFor="timezone" className="font-bold">
         Time zone
       </label>
-      <p className="text-sm text-ink-muted">Your doses stay at the same clock times in the new time zone.</p>
+      <FieldHint id="timezone-hint" hint="Your doses stay at the same clock times in the new time zone.">
       <select
+        aria-describedby="timezone-hint"
         id="timezone"
         name="timezone"
         defaultValue={timezone}
@@ -56,6 +58,7 @@ export function TimezoneSetting({ timezone }: { timezone: string }) {
           </option>
         ))}
       </select>
+      </FieldHint>
       {error && (
         <p role="alert" className="text-destructive">
           Couldn&apos;t save that time zone. Try again.

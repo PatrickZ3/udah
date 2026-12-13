@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Cek, type CekMood } from "@/components/Cek";
 import { BeforeStartList } from "@/components/before-start-list";
 import { CekSays } from "@/components/cek-says";
-import { LiveStatus, MarkTakenButton } from "@/components/dose-controls";
+import { LiveStatus, TakeButton } from "@/components/dose-controls";
 import { QueryModals } from "@/components/query-modals";
 import { RemindersCard } from "@/components/reminders-card";
 import { PillTile } from "@/components/pill-tile";
@@ -14,7 +14,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/access";
 import { formatDay, formatLongDay, formatQuantity, formatTime, localHour, medLabel, partOfDay, recordedText } from "@/lib/format";
 import { activeSchedules, getActiveSnoozes, getDoseEvents, getSettings, getUnitsLeft, listMedications } from "@/lib/queries";
-import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
+import { dateKeyStart, localDateKey, occurrenceId } from "@/lib/schedule/expand";
 import { addDays, buildDoseItems, isRecorded, isUntracked, nextDoseSlot, pickDateKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
 import { canLogAt } from "@/lib/schedule/status";
 import { supplyStatus } from "@/lib/supply";
@@ -80,7 +80,12 @@ async function Today({ searchParams }: { searchParams: Search }) {
   const onDay = (i: DoseItem) => i.scheduledFor >= dayStart && i.scheduledFor < dayEnd;
   const todays = items.filter(onDay);
   const beforeStart = all.filter((i) => isUntracked(i) && onDay(i));
-  const fromYesterday = isToday ? items.filter((i) => i.scheduledFor >= prevDayStart && i.scheduledFor < dayStart && !isRecorded(i)) : [];
+  // Missed = an earlier day's dose. Once logged today (the one-tap "Mark taken" or otherwise) it moves
+  // under today's doses and stays there until midnight, so the user can still add details to it.
+  const loggedToday = new Set(events.filter((e) => e.createdAt >= dayStart).map(occurrenceId));
+  const yesterdays = isToday ? items.filter((i) => i.scheduledFor >= prevDayStart && i.scheduledFor < dayStart) : [];
+  const missed = yesterdays.filter((i) => !isRecorded(i));
+  const caughtUp = yesterdays.filter((i) => isRecorded(i) && loggedToday.has(i.id));
   const days = summariseDays(
     items.filter((i) => i.scheduledFor >= weekStart),
     tz,
@@ -140,15 +145,16 @@ async function Today({ searchParams }: { searchParams: Search }) {
           </Link>
         </section>
       ) : (
-        <div className="flex flex-col gap-[18px] lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] lg:items-start lg:gap-x-8">
-          {/* ≈ 2/3 + 1/3, but the right column never drops below 20rem, so its cards stay readable at 1024px.
-              Phone order: strip, aside, list. Desktop: the strip tops the left column, the aside spans both rows. */}
+        // Phone: one column in DOM order (strip, Your day, the doses, Heads up). Desktop: the doses on the
+        // left, Your day and Heads up on the right. The spans let each column start right under its
+        // own previous block instead of waiting for the taller one beside it.
+        <div className="flex flex-col gap-7 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-8 lg:gap-y-7">
           <div className="lg:col-start-1 lg:row-start-1">
             <WeekStrip days={stripDays(weekKey, dateKey, todayKey, days, tz)} prevHref={dayHref(addDays(dateKey, -7), todayKey)} nextHref={nextWeekHref(weekKey, dateKey, todayKey)}>
               {historyLink("hidden md:flex")}
             </WeekStrip>
           </div>
-          <aside data-testid="today-aside" className="flex flex-col gap-[18px] lg:sticky lg:top-10 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <TodaySection id="your-day" title="Your day" testId="today-aside" className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:pt-0">
             {isToday ? (
               <CekBubble items={todays} tz={tz} now={now} />
             ) : (
@@ -157,32 +163,44 @@ async function Today({ searchParams }: { searchParams: Search }) {
               </CekSays>
             )}
             <DayProgress items={todays} summary={days.get(dateKey)} isToday={isToday} />
-            {isToday && <RemindersCard />}
             {isToday && <NextDoseCard items={todays} tz={tz} />}
-            {lowSupply.map(({ med, supply }) => (
-              <section key={med.id} className="flex items-center gap-3 rounded-card border border-warning-border bg-warning-bg p-4 text-warning-ink">
-                <CircleAlert className="size-6 shrink-0" aria-hidden="true" />
-                <div className="flex flex-1 flex-col">
-                  <p className="font-bold text-warning-ink-strong">
-                    {med.name}: {supply.days} {supply.days === 1 ? "day" : "days"} left
-                  </p>
-                  <p>Refill before {formatDay(new Date(now.getTime() + (supply.days ?? 0) * 86_400_000), tz)}</p>
-                  {/* Desktop: the narrow right column puts the link under the text instead of beside it. */}
-                  <RefillLink medId={med.id} name={med.name} className="hidden self-start lg:flex lg:px-0" />
-                </div>
-                <RefillLink medId={med.id} name={med.name} className="flex lg:hidden" />
-              </section>
-            ))}
-          </aside>
+          </TodaySection>
 
           {/* @container: dose cards lay out by their own width (row when wide enough), not the viewport. */}
-          <div data-testid="today-list" className="@container flex flex-col gap-[18px] lg:col-start-1 lg:row-start-2">
-            {fromYesterday.length > 0 && <YesterdayCheckIn items={fromYesterday} tz={tz} />}
+          <div data-testid="today-list" className="@container flex flex-col gap-7 lg:col-start-1 lg:row-span-3 lg:row-start-2">
+            {missed.length > 0 && (
+              <YesterdaySection id="missed-h" title="Did you miss any?" items={missed} tz={tz} soundEnabled={settings.soundEnabled} />
+            )}
             {(todays.length > 0 || beforeStart.length === 0) && (
-              <TodaySlots items={todays} tz={tz} now={now} soundEnabled={settings.soundEnabled} linkPrefix={linkPrefix} isToday={isToday} dateKey={dateKey} />
+              <TodaySection id="your-meds" title="Did you take your meds?" className={missed.length > 0 ? "" : "lg:border-t-0 lg:pt-0"}>
+                <TodaySlots items={todays} tz={tz} now={now} soundEnabled={settings.soundEnabled} linkPrefix={linkPrefix} isToday={isToday} dateKey={dateKey} />
+              </TodaySection>
+            )}
+            {caughtUp.length > 0 && (
+              <YesterdaySection id="caught-up-h" title="Logged from yesterday" items={caughtUp} tz={tz} soundEnabled={settings.soundEnabled} />
             )}
             <BeforeStartList items={beforeStart} tz={tz} linkPrefix={linkPrefix} />
           </div>
+
+          {isToday && (
+            <HeadsUp>
+              {lowSupply.map(({ med, supply }) => (
+                <section key={med.id} className="flex items-center gap-3 rounded-card border border-warning-border bg-warning-bg p-4 text-warning-ink">
+                  <CircleAlert className="size-6 shrink-0" aria-hidden="true" />
+                  <div className="flex flex-1 flex-col">
+                    <p className="font-bold text-warning-ink-strong">
+                      {med.name}: {supply.days} {supply.days === 1 ? "day" : "days"} left
+                    </p>
+                    <p>Refill before {formatDay(new Date(now.getTime() + (supply.days ?? 0) * 86_400_000), tz)}</p>
+                    {/* Desktop: the narrow right column puts the link under the text instead of beside it. */}
+                    <RefillLink medId={med.id} name={med.name} className="hidden self-start lg:flex lg:px-0" />
+                  </div>
+                  <RefillLink medId={med.id} name={med.name} className="flex lg:hidden" />
+                </section>
+              ))}
+              <RemindersCard />
+            </HeadsUp>
+          )}
         </div>
       )}
     </>
@@ -270,9 +288,9 @@ function NextDoseCard({ items, tz }: { items: DoseItem[]; tz: string }) {
   const slot = nextDoseSlot(items);
   return (
     <section aria-labelledby="next-dose-h" className={`${card} hidden flex-col gap-2 p-5 lg:flex`}>
-      <h2 id="next-dose-h" className="font-bold tracking-wide text-ink-muted uppercase">
+      <h3 id="next-dose-h" className="font-bold tracking-wide text-ink-muted uppercase">
         {slot?.dueNow ? "Due now" : "Next dose"}
-      </h2>
+      </h3>
       {slot ? (
         <>
           <p className="text-xl font-bold">{formatTime(slot.at, tz)}</p>
@@ -291,32 +309,75 @@ function NextDoseCard({ items, tz }: { items: DoseItem[]; tz: string }) {
   );
 }
 
-/** The mockup's missed-dose check-in: either answer is fine, it keeps the record honest. */
-function YesterdayCheckIn({ items, tz }: { items: DoseItem[]; tz: string }) {
+/** One labelled part of Today, with a rule dividing it from the part above (the top of a desktop column drops it). */
+function TodaySection({ id, title, testId, className = "", children }: { id: string; title: string; testId?: string; className?: string; children: React.ReactNode }) {
   return (
-    <section className={`${card} flex flex-col gap-4 p-5`} aria-labelledby="yesterday-h">
-      <h2 id="yesterday-h" className="text-lg font-bold">
-        {items.length === 1 ? "A dose from yesterday wasn't logged. Did you take it?" : `${items.length} doses from yesterday weren't logged. Did you take them?`}
+    <section aria-labelledby={id} data-testid={testId} className={`flex flex-col gap-3 border-t border-border pt-6 ${className}`}>
+      <h2 id={id} className="text-[22px] font-bold">
+        {title}
       </h2>
-      <ul className="flex flex-col gap-4">
-        {items.map((i) => (
-          <li key={i.id} className="flex flex-col gap-2">
-            <p>
-              <strong>{medLabel(i.medication)}</strong> · yesterday {formatTime(i.scheduledFor, tz)}
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <Link href={doseHref("/?", i.id, "&when=scheduled")} scroll={false} className={buttonVariants()}>
-                I took it
-              </Link>
-              <Link href={doseHref("/?", i.id, "&status=skipped")} scroll={false} className={buttonVariants({ variant: "outline" })}>
-                I missed it
-              </Link>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="text-sm text-ink-muted">Either answer is fine. It just keeps your report honest.</p>
+      {children}
     </section>
+  );
+}
+
+/** Refills and the reminders nudge. Hidden while empty: RemindersCard renders nothing once push is on. */
+function HeadsUp({ children }: { children: React.ReactNode }) {
+  return (
+    <section aria-labelledby="heads-up" className="flex flex-col gap-3 border-t border-border pt-6 lg:col-start-2 lg:row-start-3 lg:border-t-0 lg:pt-0 [&:not(:has(>div>*))]:hidden">
+      <h2 id="heads-up" className="text-[22px] font-bold">
+        Heads up
+      </h2>
+      <div className="flex flex-col gap-3">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * Yesterday's doses: unlogged ones on top ("Mark taken" is one tap at the scheduled time, no form;
+ * "I missed it" asks why), and the ones logged today below today's doses, with "Add details".
+ */
+function YesterdaySection({ id, title, items, tz, soundEnabled }: { id: string; title: string; items: DoseItem[]; tz: string; soundEnabled: boolean }) {
+  return (
+    <TodaySection id={id} title={title}>
+      <ul className="flex flex-col gap-3">
+        {items.map((i) => {
+          const label = medLabel(i.medication);
+          const logged = isRecorded(i);
+          return (
+            <li key={i.id} className={`${card} flex flex-col gap-3 p-4`}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <LiveStatus occurrenceId={i.id} status={i.status} detail={logged ? doneDetail(i, tz) : undefined} />
+                <span className="text-ink-muted">Yesterday · {formatTime(i.scheduledFor, tz)}</span>
+              </div>
+              <p className="text-[17px] font-bold">{label}</p>
+              {logged ? (
+                <AddDetailsLink href={doseHref("/?", i.id)} label={label} className="self-start" />
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <TakeButton occurrenceId={i.id} label={label} soundEnabled={soundEnabled} when="scheduled" />
+                  <Link href={doseHref("/?", i.id, "&status=skipped")} scroll={false} className={buttonVariants({ variant: "outline" })} aria-label={`I missed it: ${label}`}>
+                    I missed it
+                  </Link>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </TodaySection>
+  );
+}
+
+/** "8:04 PM" for a taken dose, the reason for a skipped one. */
+const doneDetail = (i: DoseItem, tz: string) => (i.takenAt ? formatTime(i.takenAt, tz) : i.skipReason ? `· ${i.skipReason}` : undefined);
+
+/** Opens the dose sheet (side effects, note, time) for a dose already logged in one tap. */
+function AddDetailsLink({ href, label, className = "" }: { href: string; label: string; className?: string }) {
+  return (
+    <Link href={href} scroll={false} className={buttonVariants({ variant: "outline", className: `relative z-10 ${className}` })} aria-label={`Add details: ${label}`}>
+      <Plus aria-hidden="true" /> Add details
+    </Link>
   );
 }
 
@@ -336,34 +397,34 @@ function TodaySlots({ items, tz, now, soundEnabled, linkPrefix, isToday, dateKey
   }
   const slots = Map.groupBy(items, (i) => i.scheduledFor.getTime());
   return (
-    <>
+    <div className="flex flex-col gap-5">
       {[...slots].map(([t, slotItems]) => {
         const at = new Date(t);
         const dueNow = slotItems.some((i) => !isRecorded(i) && i.scheduledFor <= now && i.status !== "missed");
         return (
           <section key={t} aria-labelledby={`slot-${t}`} className="flex flex-col gap-3">
-            <h2 id={`slot-${t}`} className="font-bold tracking-wide text-ink-muted uppercase">
+            <h3 id={`slot-${t}`} className="font-bold tracking-wide text-ink-muted uppercase">
               {partOfDay(localHour(at, tz))} · {formatTime(at, tz)}
               {dueNow && " · Due now"}
-            </h2>
+            </h3>
             <ul className="flex flex-col gap-3">
               {slotItems.map((item) => (
-                <DoseCard key={item.id} item={item} tz={tz} now={now} soundEnabled={soundEnabled} linkPrefix={linkPrefix} />
+                <DoseCard key={item.id} item={item} tz={tz} now={now} soundEnabled={soundEnabled} linkPrefix={linkPrefix} isToday={isToday} />
               ))}
             </ul>
           </section>
         );
       })}
-    </>
+    </div>
   );
 }
 
-function DoseCard({ item, tz, now, soundEnabled, linkPrefix }: Omit<SlotsProps, "items" | "isToday" | "dateKey"> & { item: DoseItem }) {
+function DoseCard({ item, tz, now, soundEnabled, linkPrefix, isToday }: Omit<SlotsProps, "items" | "dateKey"> & { item: DoseItem }) {
   const label = medLabel(item.medication);
   const logged = isRecorded(item);
   const actionable = !logged && canLogAt(item.scheduledFor, now);
   const sub = [formatQuantity(item.quantity, item.medication.unit), item.medication.instructions].filter(Boolean).join(" · ");
-  const detail = item.takenAt ? formatTime(item.takenAt, tz) : item.skipReason ? `· ${item.skipReason}` : undefined;
+  const detail = doneDetail(item, tz);
 
   return (
     // The name link stretches over the whole card (after:inset-0), so tapping anywhere opens
@@ -389,7 +450,8 @@ function DoseCard({ item, tz, now, soundEnabled, linkPrefix }: Omit<SlotsProps, 
       {actionable && (
         // Fixed columns so the buttons line up across cards; the card's p-4 keeps "…" off the edge.
         <div className="relative z-10 grid grid-cols-[2fr_1fr_auto] gap-2 @2xl:w-80 @2xl:shrink-0">
-          <MarkTakenButton occurrenceId={item.id} label={label} soundEnabled={soundEnabled} />
+          {/* A past day's dose is missed, so one tap records it at its scheduled time, not now. */}
+          <TakeButton occurrenceId={item.id} label={label} soundEnabled={soundEnabled} when={isToday ? "now" : "scheduled"} />
           <Link href={doseHref(linkPrefix, item.id, "&status=skipped")} scroll={false} className={buttonVariants({ variant: "outline" })} aria-label={`Skip ${label}`}>
             Skip
           </Link>
@@ -398,6 +460,7 @@ function DoseCard({ item, tz, now, soundEnabled, linkPrefix }: Omit<SlotsProps, 
           </Link>
         </div>
       )}
+      {logged && <AddDetailsLink href={doseHref(linkPrefix, item.id)} label={label} className="self-start @2xl:self-center" />}
     </li>
   );
 }
