@@ -131,11 +131,11 @@ app/(app)/report               Doctor report preview
 app/(app)/medications/scan     Scan the DIN (stretch)
 components/query-modals.tsx    every URL-driven modal; stacking order dose > pharmacies > drug > edit > refill > med > add
 app/(app)/settings             reminders, devices, follow-up timing, quiet hours, missed-after, export / delete my data
-app/api/auth/[...all]          Better Auth
 app/api/cron/reminders         QStash target (verify signature)
 app/api/cron/demo-cleanup      Vercel daily cron (CRON_SECRET): expired demo users + old rate_events
 app/api/doses/quick-log        notification Taken / Snooze (a tap opens /?dose=<occurrenceId>, the dose modal)
 app/api/report/pdf             PDF download
+app/api/export                 Settings → Download my data (JSON, no-store)
 app/api/drugs                  Health Canada lookup for Add medication (?q= search, ?din= fill)
 public/sw.js, app/manifest.ts  PWA (service worker: push + notification click only)
 app/(app)/reminders            Turn on reminders

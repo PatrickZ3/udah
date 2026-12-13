@@ -9,9 +9,9 @@ import { serverEnv } from "@/lib/env";
 import { isValidTimeZone } from "@/lib/validation/timezone";
 
 // Better Auth runs inside our app as a library: it owns the user/session/
-// account/verification tables (via the Drizzle adapter) and serves its HTTP
-// endpoints from app/api/auth/[...all]. Our own code calls `auth.api.*`
-// directly on the server instead of going through HTTP.
+// account/verification tables (via the Drizzle adapter). There is no HTTP
+// route (no app/api/auth): every call is `auth.api.*` from our Server Actions,
+// so the rate limits (decision S) and zone versioning (decision R) can't be skipped.
 
 function assertTimeZone(tz: unknown) {
   // The API endpoints are public, so a direct POST could skip our form's
@@ -60,9 +60,6 @@ export const auth = betterAuth({
       update: { before: async (u) => assertTimeZone(u.timezone) },
     },
   },
-  // Demo sign-up only through the startDemo action, which applies the rate limit
-  // (decision #11): these routes 404 over HTTP but stay callable as auth.api.*.
-  disabledPaths: ["/sign-in/anonymous", "/delete-anonymous-user"],
   plugins: [
     anonymous({ generateName: () => "Sam (demo)", emailDomainName: "demo.udah.invalid" }),
     // Must stay last: lets Server Actions set the session cookie via next/headers.

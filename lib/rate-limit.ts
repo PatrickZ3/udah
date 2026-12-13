@@ -5,7 +5,7 @@ import { rateEvents } from "@/lib/db/schema";
 import { serverEnv } from "@/lib/env";
 
 // Postgres-backed rate limits (decisions #11, S). Better Auth's own limiter only covers HTTP
-// calls to /api/auth/*, and our forms call auth.api.* directly, so they need this one.
+// calls, and there are none: our forms call auth.api.* directly, so they need this one.
 // shortcut: check-then-record isn't atomic, so a burst of parallel requests can pass a few over
 // a limit; fine at this app's size, upgrade to an advisory lock if it's ever abused.
 

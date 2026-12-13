@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { assertOwner, NotFoundError } from "@/lib/access";
 import { db } from "@/lib/db/client";
 import * as s from "@/lib/db/schema";
+import { buildExport } from "@/lib/export";
 
 // Runs against the Neon test branch (tests/setup.ts). Apply migrations there
 // first with `npm run db:migrate:test`.
@@ -62,6 +63,19 @@ describe("user A and user B", () => {
 
     expect(await countFor("a")).toEqual(tables.map(() => 0));
     expect(await countFor("b")).toEqual(tables.map(() => 1));
+  });
+
+  it("A's data export holds A's records only, archived medications included", async () => {
+    const a = await createUserWithData("a");
+    await createUserWithData("b");
+    await db.update(s.medications).set({ archivedAt: at }).where(eq(s.medications.id, a.medicationId));
+
+    const data = await buildExport({ id: "a", name: "a", email: "a@udah.test", timezone: "America/Toronto" });
+    expect(data.medications.map((m) => m.id)).toEqual([a.medicationId]);
+    expect(data.medications[0].schedules.map((r) => r.id)).toEqual([a.scheduleId]);
+    expect(data.doses).toHaveLength(1);
+    expect(data.doses[0]).toMatchObject({ scheduleId: a.scheduleId, sideEffects: [{ name: "Nausea", severity: "mild" }] });
+    expect(JSON.stringify(data)).not.toContain('"b"');
   });
 });
 

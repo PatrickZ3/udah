@@ -48,9 +48,10 @@ export type TakeWhen = z.infer<typeof takeWhenSchema>;
 export async function takeNow(occurrenceId: string, when: TakeWhen = "now"): Promise<boolean> {
   const user = await requireUser();
   const at = takeWhenSchema.parse(when);
-  const { schedule, scheduledFor } = await loadOccurrence(user.id, occurrenceId);
+  const { schedule, scheduledFor, beforeStart } = await loadOccurrence(user.id, occurrenceId);
   const now = new Date();
-  if (!canLogAt(scheduledFor, now)) return false;
+  // Before the start only the full form can log it, since that's where the start can move (decision M).
+  if (beforeStart || !canLogAt(scheduledFor, now)) return false;
   // A missed dose can only be from the past, so its scheduled time is never in the future here.
   const takenAt = at === "scheduled" && scheduledFor < now ? scheduledFor : now;
   await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt });
