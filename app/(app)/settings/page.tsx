@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Cek } from "@/components/Cek";
 import { DeleteAccountForm } from "@/components/settings/delete-account-form";
 import { DeviceList } from "@/components/settings/device-list";
 import { ReminderSettingsForm } from "@/components/settings/reminder-settings-form";
@@ -15,13 +16,6 @@ export const metadata = { title: "Settings · Udah?" };
 
 const card = "rounded-card border border-border bg-surface";
 const sectionLabel = "text-sm font-bold tracking-wide text-ink-muted uppercase";
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w.match(/\p{L}/u)?.[0]?.toUpperCase() ?? "") // "Sam (demo)" → "SD", not "S("
-    .join("");
 
 // shortcut: no data export yet; JSON export arrives in V1.5 next to the doctor report (decision #17).
 export default function SettingsPage() {
@@ -43,8 +37,9 @@ async function SettingsContent() {
     <div className="flex flex-col gap-[18px] md:max-w-2xl">
       <section aria-label="Profile" className={card}>
         <div className="flex items-start gap-4 p-5">
-          <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-tint text-lg font-bold text-primary">
-            {initials(user.name)}
+          {/* Cek stands in for a profile photo: no image of the user is ever stored. */}
+          <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-tint">
+            <Cek mood="hello" crop="head" size={44} />
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <p className="text-lg font-bold">{user.name}</p>
