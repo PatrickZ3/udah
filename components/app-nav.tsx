@@ -40,11 +40,6 @@ export function AppNav({ userName }: { userName?: string }) {
 
 /** pathname null = no highlight (Suspense fallback). */
 export function AppNavView({ pathname, userName }: { pathname: string | null; userName?: string }) {
-  const initials = (userName?.match(/\p{L}+/gu) ?? [])
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
   // History is part of Today (reached from its calendar button), so Today stays highlighted there.
   const activeIndex = ITEMS.findIndex(({ href }) =>
     href === "/" ? pathname === "/" || !!pathname?.startsWith("/history") : !!pathname?.startsWith(href),
@@ -88,8 +83,8 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
         <div className="mt-auto hidden flex-col gap-3 border-t border-border pt-5 lg:flex">
           {userName && (
             <p className="flex items-center gap-3 px-2">
-              <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-tint font-bold text-primary">
-                {initials}
+              <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-tint">
+                <Cek mood="hello" crop="head" size={34} />
               </span>
               <span className="min-w-0 truncate font-bold">{userName}</span>
             </p>
