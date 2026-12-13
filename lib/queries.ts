@@ -49,6 +49,27 @@ export async function getMedication(userId: string, id: string): Promise<Medicat
   return med;
 }
 
+/**
+ * Every medication, stopped (archived) ones too, for looking back: History, Insights and the doctor
+ * report. A stopped medication's schedules end when it was archived, so its past doses still count
+ * and nothing after shows as missed.
+ */
+export async function listMedicationsForHistory(userId: string): Promise<MedicationWithSchedules[]> {
+  const meds = await db.query.medications.findMany({
+    where: eq(medications.userId, userId),
+    with: { schedules: { orderBy: asc(schedules.timeOfDay) } },
+    orderBy: asc(medications.name),
+  });
+  return meds.map(endAtArchive);
+}
+
+/** A stopped medication's schedule versions end at its archive time at the latest. Pure. */
+export function endAtArchive<M extends { archivedAt: Date | null; schedules: { effectiveTo: Date | null }[] }>(med: M): M {
+  const stop = med.archivedAt;
+  if (!stop) return med;
+  return { ...med, schedules: med.schedules.map((s) => ({ ...s, effectiveTo: s.effectiveTo && s.effectiveTo < stop ? s.effectiveTo : stop })) };
+}
+
 export const currentSchedules = (med: MedicationWithSchedules) => med.schedules.filter((s) => s.effectiveTo === null);
 
 /** Current schedules that haven't passed their end date: what supply is used up by. */

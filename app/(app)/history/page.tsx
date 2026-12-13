@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/access";
 import { formatLongDay, formatTime, medLabel, recordedText } from "@/lib/format";
-import { getDoseEvents, getSettings, listMedications } from "@/lib/queries";
+import { getDoseEvents, getSettings, listMedicationsForHistory } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { addDays, addMonths, buildDoseItems, isUntracked, pickMonthKey, summariseDays, weekdayOf, type DaySummary, type DoseItem } from "@/lib/schedule/items";
 import { Loading } from "@/components/loading";
@@ -44,9 +44,8 @@ async function Month({ searchParams }: { searchParams: Search }) {
   const q = await searchParams;
   const month = pickMonthKey(one(q.month), todayKey);
   const isThisMonth = month === todayKey.slice(0, 7);
-  const [settings, meds] = await Promise.all([getSettings(user.id), listMedications(user.id)]);
+  const [settings, meds] = await Promise.all([getSettings(user.id), listMedicationsForHistory(user.id)]);
 
-  // shortcut: active medications only; an archived medication's past doses drop out of History. Upgrade by clipping schedules at archived_at.
   const firstKey = `${month}-01`;
   const from = dateKeyStart(firstKey, tz);
   const to = dateKeyStart(isThisMonth ? addDays(todayKey, 1) : `${addMonths(month, 1)}-01`, tz);
