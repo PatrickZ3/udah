@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { Suspense } from "react";
 import { Cek } from "@/components/Cek";
+import { DownloadLink } from "@/components/download-link";
 import { DeleteAccountForm } from "@/components/settings/delete-account-form";
 import { DeviceList } from "@/components/settings/device-list";
 import { ReminderSettingsForm } from "@/components/settings/reminder-settings-form";
@@ -73,11 +74,11 @@ async function SettingsContent() {
       <h2 className={sectionLabel}>My data</h2>
       <div className={`${card} flex flex-col gap-4 p-5`}>
         <p>A copy of everything you&apos;ve recorded: medications, schedules, doses, side effects and settings, as a JSON file.</p>
-        {/* A plain link: the browser downloads the file the route sends (decision #17). */}
-        <a href="/api/export" download className={buttonVariants({ variant: "outline", className: "self-start" })}>
+        {/* The browser downloads the file the route sends (decision #17); the Home Screen app shares it. */}
+        <DownloadLink href="/api/export" className={buttonVariants({ variant: "outline", className: "self-start" })}>
           <Download aria-hidden="true" />
           Download my data
-        </a>
+        </DownloadLink>
         <p className="text-ink-muted">The file is saved to this device only. Udah? never sends it anywhere.</p>
       </div>
       <DeleteAccountForm />

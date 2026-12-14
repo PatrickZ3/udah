@@ -5,7 +5,7 @@ export type PushSupport = "ok" | "insecure" | "ios-install" | "unsupported";
 
 const isIos = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
-const isStandalone = () =>
+export const isStandalone = () =>
   window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
 /** iOS Safari only offers web push once the site is added to the Home Screen. */

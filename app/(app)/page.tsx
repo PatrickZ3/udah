@@ -220,10 +220,10 @@ function CekBubble({ items, tz, now }: { items: DoseItem[]; tz: string; now: Dat
   let text = "Nothing scheduled today. Rest easy.";
   if (due) {
     mood = "udah";
-    text = `Cek, cek! Udah? Your ${formatTime(due.scheduledFor, tz)} medications are due.`;
+    text = `Cek, cek! Your ${formatTime(due.scheduledFor, tz)} medications are due.`;
   } else if (items.length > 0 && items.every(isRecorded)) {
     mood = "taken";
-    text = "Semua beres! Every dose is done today.";
+    text = "All done! Every dose is logged today.";
   } else if (next) {
     mood = "hello";
     text = `All caught up. Next up: your ${formatTime(next.scheduledFor, tz)} medications.`;
@@ -450,7 +450,7 @@ function DoseCard({ item, tz, now, soundEnabled, linkPrefix, isToday }: Omit<Slo
             {item.snoozedUntil && ` · snoozed until ${formatTime(item.snoozedUntil, tz)}`}
           </p>
         </div>
-        {(logged || !actionable || item.status === "missed") && <LiveStatus occurrenceId={item.id} status={item.status} detail={logged ? detail : undefined} />}
+        {!logged && (!actionable || item.status === "missed") && <LiveStatus occurrenceId={item.id} status={item.status} />}
       </div>
       {actionable && (
         // Fixed columns so the buttons line up across cards; the card's p-4 keeps "…" off the edge.
@@ -465,7 +465,13 @@ function DoseCard({ item, tz, now, soundEnabled, linkPrefix, isToday }: Omit<Slo
           </Link>
         </div>
       )}
-      {logged && <AddDetailsLink href={doseHref(linkPrefix, item.id)} label={label} className="self-start @2xl:self-center" />}
+      {/* Logged: status + Add details get their own row, so a long name keeps the card's full width. */}
+      {logged && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3 @2xl:shrink-0 @2xl:border-0 @2xl:pt-0">
+          <LiveStatus occurrenceId={item.id} status={item.status} detail={detail} />
+          <AddDetailsLink href={doseHref(linkPrefix, item.id)} label={label} />
+        </div>
+      )}
     </li>
   );
 }

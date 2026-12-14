@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { RangeSlide } from "@/components/range-slide";
+import { DownloadLink } from "@/components/download-link";
 import { PrintButton, ReportIncludeOptions } from "@/components/report-controls";
 import { SegmentedTabs } from "@/components/segmented-tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -93,11 +94,11 @@ async function ReportBody({ user, period, options }: { user: { id: string; name:
       <div className="flex flex-col gap-4 print:hidden">
         <ReportIncludeOptions />
         <div className="flex gap-3">
-          {/* A plain link: the browser downloads the file the route sends. */}
-          <a href={`/api/report/pdf?${reportQuery(period, options)}`} download className={buttonVariants({ className: "flex-1" })}>
+          {/* The browser downloads the file the route sends; the Home Screen app shares it. */}
+          <DownloadLink href={`/api/report/pdf?${reportQuery(period, options)}`} className={buttonVariants({ className: "flex-1" })}>
             <Download aria-hidden="true" />
             Download PDF
-          </a>
+          </DownloadLink>
           <PrintButton />
         </div>
         <p className="text-ink-muted">The PDF is saved to this device only. Udah? never sends it anywhere.</p>
