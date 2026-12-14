@@ -36,6 +36,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - V1.5: [x] side-effect log (PR #15) · [x] several side effects per dose (PR #16) · [x] drop the old `dose_events.side_effect*` columns (PR #17) · [x] Insights (PR #19) · [x] doctor report PDF (PR #21) · [x] slide animation when switching Insights ranges (PR #22)
 - V2: [x] drug details (Health Canada DPD) + auto-fill (PR #28) · [x] scan the DIN
 - V3: [x] pharmacies near you
+- [x] Final review: ponytail audit + two code review passes, Download my data (PR #41)
 
 **Outside the repo** (last checked 2026-12-12)
 
