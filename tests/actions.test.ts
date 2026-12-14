@@ -305,16 +305,37 @@ describe("medication actions", () => {
     expect(rows.filter((r) => r.effectiveTo === null).map((r) => r.timeOfDay)).toEqual(["09:00:00"]);
   });
 
-  it("a dose time added in an edit counts from today's midnight; kept times from now", async () => {
-    const { medicationId } = await userWithSchedule("a");
-    as("a");
-    const twoTimes = form({ name: "Test med", unit: "tablet", kind: "daily", times: ["00:00", "08:00"], quantity: "1", startDate: "2026-01-01", endDate: "" });
-    await expect(updateMedication(medicationId, {}, twoTimes)).rejects.toThrow("REDIRECT");
-    const open = await db.select().from(s.schedules).where(and(eq(s.schedules.medicationId, medicationId), isNull(s.schedules.effectiveTo)));
-    const from = Object.fromEntries(open.map((r) => [r.timeOfDay, r.effectiveFrom.getTime()]));
+  it("an edit applies to all of today: today's logs move to the new version, a logged removed time stays", async () => {
+    const { medicationId, scheduleId } = await userWithSchedule("a"); // daily 08:00 since January
     const today = new TZDate(Date.now(), "America/Toronto");
-    expect(from["00:00:00"]).toBe(new TZDate(today.getFullYear(), today.getMonth(), today.getDate(), "America/Toronto").getTime());
-    expect(from["08:00:00"]).toBeGreaterThan(Date.now() - 60_000);
+    const at = (h: number) => new Date(new TZDate(today.getFullYear(), today.getMonth(), today.getDate(), h, 0, "America/Toronto").getTime());
+    const midnight = at(0);
+    await db.batch([
+      db.insert(s.doseEvents).values({ userId: "a", scheduleId, scheduledFor: at(8), status: "taken", takenAt: at(8) }),
+      db.insert(s.doseEvents).values({ userId: "a", scheduleId, scheduledFor: yesterday8am(), status: "taken", takenAt: yesterday8am() }),
+      db.insert(s.reminderLog).values({ userId: "a", scheduleId, scheduledFor: at(8), kind: "due" }),
+    ]);
+    as("a");
+    const times = (t: string[]) => form({ name: "Test med", unit: "tablet", kind: "daily", times: t, quantity: "1", startDate: "2026-01-01", endDate: "" });
+
+    // Keep 08:00, add 00:00 (already past): both run from today's midnight; today's log + reminder move.
+    await expect(updateMedication(medicationId, {}, times(["00:00", "08:00"]))).rejects.toThrow("REDIRECT");
+    const open = await db.select().from(s.schedules).where(and(eq(s.schedules.medicationId, medicationId), isNull(s.schedules.effectiveTo)));
+    expect(open.map((r) => [r.timeOfDay, r.effectiveFrom.getTime()]).sort()).toEqual([["00:00:00", midnight.getTime()], ["08:00:00", midnight.getTime()]]);
+    const new8 = open.find((r) => r.timeOfDay === "08:00:00")!.id;
+    const events = await db.select().from(s.doseEvents);
+    expect(events.find((e) => e.scheduledFor.getTime() === at(8).getTime())!.scheduleId).toBe(new8);
+    expect(events.find((e) => e.scheduledFor.getTime() === yesterday8am().getTime())!.scheduleId).toBe(scheduleId); // the past stays
+    expect((await db.select().from(s.reminderLog))[0].scheduleId).toBe(new8);
+    const [old] = await db.select().from(s.schedules).where(eq(s.schedules.id, scheduleId));
+    expect(old.effectiveTo).toEqual(midnight);
+
+    // Remove 08:00 (logged today): its row stays until now so the log keeps its dose; 00:00 just carries on.
+    await expect(updateMedication(medicationId, {}, times(["00:00"]))).rejects.toThrow("REDIRECT");
+    const [kept8] = await db.select().from(s.schedules).where(eq(s.schedules.id, new8));
+    expect(kept8.effectiveTo!.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    const live = await db.select().from(s.schedules).where(and(eq(s.schedules.medicationId, medicationId), isNull(s.schedules.effectiveTo)));
+    expect(live.map((r) => r.timeOfDay)).toEqual(["00:00:00"]);
   });
 
   it("editing a version made today with nothing logged replaces it (decision P)", async () => {

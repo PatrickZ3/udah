@@ -1,13 +1,14 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, gt, gte, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { db } from "@/lib/db/client";
-import { doseEvents, medications, reminderLog, schedules } from "@/lib/db/schema";
+import { doseEvents, doseSnoozes, medications, reminderLog, schedules } from "@/lib/db/schema";
 import { currentSchedules, getMedication, getUnitsLeft, type Schedule } from "@/lib/queries";
 import { dateKeyStart, localDateKey, localDayStart } from "@/lib/schedule/expand";
 import { addToSupply } from "@/lib/supply";
@@ -104,6 +105,55 @@ async function isFreshVersion(current: Schedule[], timeZone: string, now: Date):
   return logged + reminded === 0;
 }
 
+/**
+ * A daily / weekday edit applies to the whole of today (decision AE), so a time added or changed
+ * today shows on Today. Past days never move. Today's logs, snoozes and sent reminders move to
+ * the new row at the same time; a removed time that was already logged today stays until now,
+ * so that log keeps its dose.
+ */
+async function editFromToday(
+  user: { id: string; timezone: string },
+  medicationId: string,
+  all: Schedule[],
+  schedule: ScheduleInput,
+  now: Date,
+) {
+  const todayStart = localDayStart(now, user.timezone, 0);
+  const from = new Date(Math.max(todayStart.getTime(), dateKeyStart(schedule.startDate, user.timezone).getTime()));
+  const rows = scheduleRows(user.id, user.timezone, medicationId, schedule, from).map((r) => ({ ...r, id: randomUUID() }));
+  // Every version still running at some point today (zone-change and same-day versions too).
+  const today = all.filter((r) => r.effectiveTo === null || r.effectiveTo > todayStart);
+  const logged = new Set(
+    today.length === 0
+      ? []
+      : (
+          await db
+            .select({ scheduleId: doseEvents.scheduleId })
+            .from(doseEvents)
+            .where(and(inArray(doseEvents.scheduleId, today.map((r) => r.id)), gte(doseEvents.scheduledFor, todayStart)))
+        ).map((e) => e.scheduleId),
+  );
+
+  const statements: BatchItem<"pg">[] = [];
+  for (const old of today) {
+    const match = rows.find((r) => r.timeOfDay === old.timeOfDay.slice(0, 5) && old.timezone === user.timezone);
+    const own = and(eq(schedules.id, old.id), eq(schedules.userId, user.id));
+    if (match) {
+      const todays = (t: typeof doseEvents | typeof doseSnoozes | typeof reminderLog) => and(eq(t.scheduleId, old.id), gte(t.scheduledFor, todayStart));
+      statements.push(
+        db.update(doseEvents).set({ scheduleId: match.id }).where(todays(doseEvents)),
+        db.update(doseSnoozes).set({ scheduleId: match.id }).where(todays(doseSnoozes)),
+        db.update(reminderLog).set({ scheduleId: match.id }).where(todays(reminderLog)),
+      );
+    }
+    // End where today starts (never before the row's own start), or at now for a logged, removed time.
+    const keepToNow = !match && logged.has(old.id) && (old.effectiveTo === null || old.effectiveTo > now);
+    const end = keepToNow ? now : new Date(Math.max(todayStart.getTime(), old.effectiveFrom.getTime()));
+    statements.push(db.update(schedules).set({ effectiveTo: old.effectiveTo && old.effectiveTo < end ? old.effectiveTo : end }).where(own));
+  }
+  return { rows, statements };
+}
+
 export async function updateMedication(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
   const med = await getMedication(user.id, id); // throws NotFound for other users' rows
@@ -143,24 +193,19 @@ export async function updateMedication(id: string, _prev: FormState, formData: F
       endOlderAt(from),
       db.insert(schedules).values(scheduleRows(user.id, user.timezone, med.id, schedule, from)),
     ]);
-  } else {
-    // Versioned edit (decision #2): close the current rows and insert new ones, so
-    // past occurrences and their logged doses never move. A dose time that wasn't there before
-    // counts from today's midnight, so a time added for earlier today still shows on Today
-    // (nothing was logged at that time, so nothing moves).
-    const oldTimes = new Set(current.map((r) => r.timeOfDay.slice(0, 5)));
-    const todayStart = localDayStart(now, user.timezone, 0);
-    const rows = scheduleRows(user.id, user.timezone, med.id, schedule, now).map((r) =>
-      r.kind === "interval" || oldTimes.has(r.timeOfDay)
-        ? r
-        : { ...r, effectiveFrom: new Date(Math.max(todayStart.getTime(), dateKeyStart(r.startDate, user.timezone).getTime())) },
-    );
+  } else if (schedule.kind === "interval" || current.some((r) => r.kind === "interval")) {
+    // Every-N-hours doses hang off the start time, so today's can't be matched one to one:
+    // the edit applies from now (decision #2).
     await db.batch([
       updateMed,
       db.update(schedules).set({ effectiveTo: now }).where(closeCurrent),
       endOlderAt(now),
-      db.insert(schedules).values(rows),
+      db.insert(schedules).values(scheduleRows(user.id, user.timezone, med.id, schedule, now)),
     ]);
+  } else {
+    const { rows, statements } = await editFromToday(user, med.id, med.schedules, schedule, now);
+    // New rows first: the moved logs point at them.
+    await db.batch([updateMed, db.insert(schedules).values(rows), ...statements]);
   }
 
   revalidatePath("/", "layout");
