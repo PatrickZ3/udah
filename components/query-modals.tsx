@@ -79,7 +79,7 @@ export async function QueryModals({ searchParams }: { searchParams: Search }) {
       return (
         <UrlModal key={`edit-${medId}`} param="edit" title={`Edit ${found.name}`}>
           <p className="text-ink-muted">Changing the schedule only affects doses from now on. Past doses and what you recorded stay as they were.</p>
-          <MedicationForm action={updateMedication.bind(null, found.id)} submitLabel="Save changes" showSupply={false} inModal defaults={editMedicationDefaults(found, user.timezone)} />
+          <MedicationForm action={updateMedication.bind(null, found.id)} submitLabel="Save changes" showSupply={false} inModal lookup defaults={editMedicationDefaults(found, user.timezone)} />
         </UrlModal>
       );
     }

@@ -81,6 +81,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - Today sections + one-tap labels + floating hints done: Today is Your day / Did you miss any? / Did you take your meds? / Heads up; today's doses say "I took it" (one tap, now), missed ones "Mark taken" (one tap, at the scheduled time) and then move to "Logged from yesterday" below today's doses until midnight; logged doses show "Add details"; field hints are floating bubbles (`components/field-hint.tsx`). Decision AB.
 - Final review done (branch `final-review`): ponytail audit + two `/code-review high` passes. Better Auth HTTP route removed, security headers, one-tap never overwrites a log, zone-change version overlaps fixed, snooze pings fixed, stopped medications stay in History / Insights / report (restore versions the schedule), Settings → Download my data (`/api/export`). Decision AC. No migration.
 - Phone polish done: logged dose cards put status + Add details on a footer row, phone nav pill behind the icon only, downloads use the share sheet in the Home Screen app, Cek's lines in English. Decision AD.
+- iPhone feedback round 2 done: new dose times in an edit show today, Enter in the name search doesn't save, Edit medication searches Health Canada, one-row card footer, device switches + tinted test button. Decision AE.
 - Next step: none planned; the Today card badge and text-size setting were dropped.
 
 ## Stack

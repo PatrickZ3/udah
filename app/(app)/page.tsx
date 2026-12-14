@@ -467,9 +467,12 @@ function DoseCard({ item, tz, now, soundEnabled, linkPrefix, isToday }: Omit<Slo
       )}
       {/* Logged: status + Add details get their own row, so a long name keeps the card's full width. */}
       {logged && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3 @2xl:shrink-0 @2xl:border-0 @2xl:pt-0">
-          <LiveStatus occurrenceId={item.id} status={item.status} detail={detail} />
-          <AddDetailsLink href={doseHref(linkPrefix, item.id)} label={label} />
+        // One row always: a long status ("Skipped · Side effects") wraps inside its own column instead.
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-3 @2xl:shrink-0 @2xl:border-0 @2xl:pt-0">
+          <span className="min-w-0 [&>span]:whitespace-normal">
+            <LiveStatus occurrenceId={item.id} status={item.status} detail={detail} />
+          </span>
+          <AddDetailsLink href={doseHref(linkPrefix, item.id)} label={label} className="shrink-0" />
         </div>
       )}
     </li>
