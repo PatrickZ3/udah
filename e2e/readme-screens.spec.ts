@@ -30,9 +30,35 @@ test("phone screens", async ({ page, context }) => {
 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // Log one due dose with details so Today, Medication detail and History show the details cue (decision AF).
+  const todays = page.getByRole("region", { name: "Did you take your meds?" });
+  const take = todays.getByRole("button", { name: /^I took it: / }).first();
+  const med = (await take.getAttribute("aria-label"))!.replace(/^I took it: /, "");
+  await take.click();
+  await todays.getByRole("link", { name: `Add details: ${med}` }).click();
+  const sheet = page.getByRole("dialog", { name: "Log dose" });
+  await sheet.getByText("Dizziness", { exact: true }).click();
+  await sheet.getByRole("group", { name: "How bad is the dizziness?" }).getByText("Mild").click();
+  await sheet.getByLabel("Note for your doctor (optional)").fill("Stood up too fast after breakfast.");
+  await sheet.getByRole("button", { name: "Save dose" }).click();
+  const edit = todays.getByRole("link", { name: `Edit details: ${med}` });
+  await expect(edit).toBeVisible();
+  await expect(page.getByRole("status").getByText("Saved")).toHaveCount(0, { timeout: 15_000 }); // toast gone
+  await edit.evaluate((el) => el.closest("li")!.scrollIntoView({ block: "center" })); // the whole card, clear of the nav
   await shot(page, "today");
 
-  await page.locator(`main a[href*="dose="]`).first().click();
+  await page.goto("/medications");
+  await page.getByRole("link", { name: /^View history and details/ }).filter({ hasText: med }).click();
+  await page.getByRole("dialog").getByRole("region", { name: "Last 14 days" }).scrollIntoViewIfNeeded();
+  await shot(page, "medication-detail");
+
+  await page.goto("/history");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await shot(page, "history");
+
+  await page.goto("/");
+
+  await page.getByRole("region", { name: "Did you take your meds?" }).getByRole("link", { name: med, exact: true }).click(); // the dose logged above, with its details
   await expect(page.getByRole("dialog")).toBeVisible();
   await shot(page, "log-dose");
 
