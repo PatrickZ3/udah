@@ -48,13 +48,14 @@ All screens show the synthetic demo patient. The pharmacies are made-up names on
 | **Scan the DIN** | Point the camera at the label. OCR (`tesseract.js`) runs **on the device**; the photo is never uploaded or stored. Then you confirm the product. |
 | **Pharmacies near you** | OpenStreetMap search straight from the browser: your location never reaches Udah?'s server. Open now, distance, directions and call. |
 | **Accessibility** | WCAG 2.2 AA (checked with axe in e2e tests), 44 px touch targets, status always in words or icons as well as colour, works from 320 px wide. |
-| **Your data** | Delete your account and everything in it in one step. Demo accounts are deleted after 24 hours. |
+| **Your data** | Download everything as a JSON file, or delete your account and everything in it in one step. Demo accounts are deleted after 24 hours. |
 
 ## Privacy by design
 
 - **Health data is never cached on the server**; every page reads it fresh for the signed-in user.
 - **Authorization on the server:** every Server Action and route checks the session and ownership. The browser never talks to the database.
 - **Location** is used once, after a tap, and never stored or logged. **Label photos** never leave the device.
+- **Security headers** stop other sites from framing the app (no clickjacking of one-tap logging or account deletion).
 - **Rate limits** on sign-in, sign-up and the demo store only HMACs of IPs and emails, never the raw values.
 
 ## Tech stack
