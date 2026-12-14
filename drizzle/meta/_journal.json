@@ -99,6 +99,13 @@
       "when": 1796830759271,
       "tag": "0013_drop_old_side_effect_cols",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797217009565,
+      "tag": "0014_side_effects_fk_on_update",
+      "breakpoints": true
     }
   ]
 }

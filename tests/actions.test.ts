@@ -315,6 +315,7 @@ describe("medication actions", () => {
       db.insert(s.doseEvents).values({ userId: "a", scheduleId, scheduledFor: yesterday8am(), status: "taken", takenAt: yesterday8am() }),
       db.insert(s.reminderLog).values({ userId: "a", scheduleId, scheduledFor: at(8), kind: "due" }),
     ]);
+    await db.insert(s.sideEffects).values({ userId: "a", scheduleId, scheduledFor: at(8), name: "Headache", severity: "mild" });
     as("a");
     const times = (t: string[]) => form({ name: "Test med", unit: "tablet", kind: "daily", times: t, quantity: "1", startDate: "2026-01-01", endDate: "" });
 
@@ -327,6 +328,7 @@ describe("medication actions", () => {
     expect(events.find((e) => e.scheduledFor.getTime() === at(8).getTime())!.scheduleId).toBe(new8);
     expect(events.find((e) => e.scheduledFor.getTime() === yesterday8am().getTime())!.scheduleId).toBe(scheduleId); // the past stays
     expect((await db.select().from(s.reminderLog))[0].scheduleId).toBe(new8);
+    expect((await db.select().from(s.sideEffects))[0].scheduleId).toBe(new8); // symptoms follow their dose
     const [old] = await db.select().from(s.schedules).where(eq(s.schedules.id, scheduleId));
     expect(old.effectiveTo).toEqual(midnight);
 

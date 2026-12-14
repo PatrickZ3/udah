@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BeforeStartList } from "@/components/before-start-list";
 import { CekSays } from "@/components/cek-says";
+import { DetailsSummary, hasDetails } from "@/components/dose-details";
 import { DAY_STATES, DayStatusIcon } from "@/components/day-status";
 import { MonthCalendar, type CalendarDay } from "@/components/month-calendar";
 import { StatusBadge } from "@/components/status-badge";
@@ -76,12 +77,14 @@ async function Month({ searchParams }: { searchParams: Search }) {
   const days: CalendarDay[] = Array.from({ length: daysInMonth }, (_, n) => {
     const key = addDays(firstKey, n);
     const s = summaries.get(key);
+    const details = (itemsByDay.get(key) ?? []).some(hasDetails);
     return {
       key,
       day: n + 1,
       state: s?.state ?? null,
       count: s ? `${s.recorded}/${s.total}` : "",
-      label: [formatLongDay(dateKeyStart(key, tz), tz), key === todayKey && "today", s ? recordedText(s) : "nothing scheduled"].filter(Boolean).join(", "),
+      details,
+      label: [formatLongDay(dateKeyStart(key, tz), tz), key === todayKey && "today", s ? recordedText(s) : "nothing scheduled", details && "has details"].filter(Boolean).join(", "),
     };
   });
   const cards = Object.fromEntries(
@@ -165,6 +168,7 @@ function DayCard({ summary: s, items, tz, todayKey, beforeStart }: { summary: Da
             <span className="flex min-w-0 flex-col">
               <span className="font-bold">{medLabel(i.medication)}</span>
               <span className="text-ink-muted">{formatTime(i.scheduledFor, tz)}</span>
+              <DetailsSummary item={i} />
             </span>
             <StatusBadge status={i.status} detail={i.takenAt ? formatTime(i.takenAt, tz) : undefined} />
           </li>

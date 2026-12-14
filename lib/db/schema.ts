@@ -233,7 +233,9 @@ export const sideEffects = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.scheduleId, t.scheduledFor, t.name] }),
-    foreignKey({ name: "side_effects_dose_fk", columns: [t.scheduleId, t.scheduledFor], foreignColumns: [doseEvents.scheduleId, doseEvents.scheduledFor] }).onDelete("cascade"),
+    foreignKey({ name: "side_effects_dose_fk", columns: [t.scheduleId, t.scheduledFor], foreignColumns: [doseEvents.scheduleId, doseEvents.scheduledFor] })
+      .onDelete("cascade")
+      .onUpdate("cascade"), // a schedule edit moves today's dose to the new version (decision AE); its symptoms follow
     index("side_effects_user_scheduled_idx").on(t.userId, t.scheduledFor),
   ],
 );

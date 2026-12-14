@@ -38,6 +38,17 @@ test("sign up → add medication → mark taken → see it in the recent log, In
   // Logged in one tap; "Add details" stays on the card for side effects or a note.
   await expect(page.getByRole("link", { name: new RegExp(`^Add details: ${med}`) })).toBeVisible();
 
+  // Details: once a side effect or note is saved, the card shows them and the button says "Edit details".
+  await page.getByRole("link", { name: new RegExp(`^Add details: ${med}`) }).click();
+  const sheet = page.getByRole("dialog", { name: "Log dose" });
+  await sheet.getByText("Headache", { exact: true }).click();
+  await sheet.getByRole("group", { name: "How bad is the headache?" }).getByText("Mild").click();
+  await sheet.getByLabel("Note for your doctor (optional)").fill("After a big dinner");
+  await sheet.getByRole("button", { name: "Save dose" }).click();
+  await expect(page.getByRole("link", { name: new RegExp(`^Edit details: ${med}`) })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Side effects" })).toContainText("Headache · mild");
+  await expect(page.getByText("After a big dinner")).toBeVisible();
+
   // Edit: a second time added today shows on Today right away (decision AE), and the logged dose keeps its log.
   await page.goto("/medications");
   await page.getByRole("link", { name: new RegExp(`View history and details.*${med}`) }).click();
@@ -50,7 +61,7 @@ test("sign up → add medication → mark taken → see it in the recent log, In
   await page.keyboard.press("Escape");
   await page.waitForURL(/\/medications$/);
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Today" }).click();
-  await expect(page.getByRole("link", { name: new RegExp(`^Add details: ${med}`) })).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(`^Edit details: ${med}`) })).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(`^I took it: ${med}`) })).toHaveCount(0); // 23:59 isn't due yet
   await expect(page.getByRole("region", { name: "Night · 11:59 PM" })).toContainText(med);
 
@@ -58,6 +69,7 @@ test("sign up → add medication → mark taken → see it in the recent log, In
   await page.getByRole("link", { name: new RegExp(`View history and details.*${med}`) }).click();
   const recent = page.getByRole("dialog").getByRole("region", { name: "Recent log" });
   await expect(recent.getByRole("link", { name: /Today, 12:00 AM/ })).toContainText("Taken");
+  await expect(recent.getByRole("link", { name: /Today, 12:00 AM/ })).toContainText("Headache · mild");
   await recent.getByRole("link", { name: /Today, 12:00 AM/ }).click();
   await expect(page.getByRole("dialog", { name: "Log dose" }).getByText("Directions: every 6 hours, with food")).toBeVisible();
 

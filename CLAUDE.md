@@ -40,7 +40,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 
 **Outside the repo** (last checked 2026-12-12)
 
-- [x] Neon `main` (production) migrated through `0013_drop_old_side_effect_cols` (2026-12-09). Every new migration that adds something must be applied to `main` before its code ships, and one that drops something after (`docs/deployment.md`); bump this line when it is.
+- [x] Neon `main` (production) migrated through `0014_side_effects_fk_on_update` (2026-12-13, applied by hand; FK `confupdtype` checked = `c`). Every new migration that adds something must be applied to `main` before its code ships, and one that drops something after (`docs/deployment.md`); bump this line when it is.
 - [x] Vercel project live at https://udah-plum.vercel.app (production branch `main`). Production env vars set: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `VAPID_*` (4), `REMINDER_TOKEN_SECRET`, `QSTASH_CURRENT/NEXT_SIGNING_KEY`.
 - [x] Vercel **Preview** env vars set (2026-12-12).
 - [x] Upstash QStash schedule: `*/5 * * * *` POST → `/api/cron/reminders`, Delivered. Free plan (1000 msgs/day; we use 288).
@@ -82,6 +82,7 @@ Check this first when asked "what's next". Update it in the same commit as each 
 - Final review done (branch `final-review`): ponytail audit + two `/code-review high` passes. Better Auth HTTP route removed, security headers, one-tap never overwrites a log, zone-change version overlaps fixed, snooze pings fixed, stopped medications stay in History / Insights / report (restore versions the schedule), Settings → Download my data (`/api/export`). Decision AC. No migration.
 - Phone polish done: logged dose cards put status + Add details on a footer row, phone nav pill behind the icon only, downloads use the share sheet in the Home Screen app, Cek's lines in English. Decision AD.
 - iPhone feedback round 2 done: edits apply to all of today, Enter in the name search doesn't save, Edit medication searches Health Canada, one-row card footer, device switches + tinted test button. Decision AE.
+- Dose details cue done: logged doses show their side-effect chips + note on Today, Medication detail (Recent log, grid corner dot) and History (day icon, day card line); "Edit details" once they exist (`components/dose-details.tsx`). Migration `0014` makes `side_effects_dose_fk` `ON UPDATE CASCADE` (decision AE's edit failed with side effects). Decision AF.
 - Next step: none planned; the Today card badge and text-size setting were dropped.
 
 ## Stack

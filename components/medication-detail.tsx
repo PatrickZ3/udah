@@ -1,6 +1,7 @@
 import { Archive } from "lucide-react";
 import Link from "next/link";
 import { setArchived } from "@/actions/medications";
+import { DoseDetails, hasDetails } from "@/components/dose-details";
 import { StatusBadge } from "@/components/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { describeSchedules, formatDateTime, formatDay, formatQuantity, formatTime, formatTimeOfDay } from "@/lib/format";
@@ -94,9 +95,10 @@ export async function MedicationDetail({ user, med }: { user: { id: string; time
             {recent.map((i) => (
               <li key={i.id}>
                 <Link href={`${here}&dose=${i.id}`} scroll={false} className="flex items-start justify-between gap-3 px-1 py-3 hover:bg-surface-muted">
-                  <span className="flex flex-col">
+                  <span className="flex min-w-0 flex-col gap-1">
                     <span>{relativeDay(i.scheduledFor, now, tz)}, {formatTime(i.scheduledFor, tz)}</span>
                     <span className="text-ink-muted">{logDetail(i, tz, settings.missedAfterMin)}</span>
+                    <DoseDetails item={i} />
                   </span>
                   <StatusBadge status={i.status} />
                 </Link>
@@ -148,9 +150,8 @@ function relativeDay(at: Date, now: Date, tz: string) {
 }
 
 function logDetail(i: DoseItem, tz: string, missedAfterMin: number) {
-  const effect = i.sideEffects.map((e) => ` · ${e.name} (${e.severity})`).join("");
-  if (i.status === "taken") return `Taken at ${formatTime(i.takenAt!, tz)}${effect}`;
-  if (i.status === "skipped") return `Skipped: ${i.skipReason ?? "no reason"}${effect}`;
+  if (i.status === "taken") return `Taken at ${formatTime(i.takenAt!, tz)}`;
+  if (i.status === "skipped") return `Skipped: ${i.skipReason ?? "no reason"}`;
   if (i.status === "missed") return `No log after ${missedAfterMin / 60} hours`;
   return "Not logged yet";
 }
@@ -174,6 +175,7 @@ function HistoryGrid({ items, tz, now }: { items: DoseItem[]; tz: string; now: D
   const days = Array.from({ length: HISTORY_DAYS }, (_, k) => localDateKey(localDayStart(now, tz, k - HISTORY_DAYS + 1), tz));
   const rows = Map.groupBy(items, (i) => formatTime(i.scheduledFor, tz));
   const shown = new Set(items.map((i) => i.status));
+  const anyDetails = items.some(hasDetails);
 
   return (
     <section aria-labelledby="history-h" className={`${card} flex flex-col gap-3 p-4`}>
@@ -197,9 +199,11 @@ function HistoryGrid({ items, tz, now }: { items: DoseItem[]; tz: string; now: D
                         {i ? (
                           <span
                             role="img"
-                            aria-label={`${formatDay(i.scheduledFor, tz)}, ${time}: ${LEGEND.find(([s]) => s === i.status)?.[1] ?? "Upcoming"}`}
-                            className={`block size-4 rounded-full ${DOT[i.status]}`}
-                          />
+                            aria-label={`${formatDay(i.scheduledFor, tz)}, ${time}: ${LEGEND.find(([s]) => s === i.status)?.[1] ?? "Upcoming"}${hasDetails(i) ? ", has details" : ""}`}
+                            className={`relative block size-4 rounded-full ${DOT[i.status]}`}
+                          >
+                            {hasDetails(i) && <DetailsPip />}
+                          </span>
                         ) : (
                           <span className="block size-4" aria-hidden="true" />
                         )}
@@ -219,7 +223,18 @@ function HistoryGrid({ items, tz, now }: { items: DoseItem[]; tz: string; now: D
             {label}
           </li>
         ))}
+        {anyDetails && (
+          <li className="flex items-center gap-1.5">
+            <span className={`relative block size-3 rounded-full ${DOT.taken}`} aria-hidden="true">
+              <DetailsPip />
+            </span>
+            Has details
+          </li>
+        )}
       </ul>
     </section>
   );
 }
+
+/** The dark corner dot on a grid dot whose dose has side effects or a note (the label says so in words). */
+const DetailsPip = () => <span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-surface bg-ink" aria-hidden="true" />;

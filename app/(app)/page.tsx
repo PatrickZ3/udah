@@ -1,9 +1,10 @@
-import { CalendarDays, CircleAlert, Ellipsis, Plus } from "lucide-react";
+import { CalendarDays, CircleAlert, Ellipsis, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Cek, type CekMood } from "@/components/Cek";
 import { BeforeStartList } from "@/components/before-start-list";
 import { CekSays } from "@/components/cek-says";
+import { DoseDetails, hasDetails } from "@/components/dose-details";
 import { LiveStatus, TakeButton } from "@/components/dose-controls";
 import { QueryModals } from "@/components/query-modals";
 import { RemindersCard } from "@/components/reminders-card";
@@ -357,7 +358,10 @@ function YesterdaySection({ id, title, items, tz, soundEnabled }: { id: string; 
               </div>
               <p className="text-[17px] font-bold">{label}</p>
               {logged ? (
-                <AddDetailsLink href={doseHref("/?", i.id)} label={label} className="self-start" />
+                <>
+                  <DoseDetails item={i} panel />
+                  <AddDetailsLink href={doseHref("/?", i.id)} label={label} edit={hasDetails(i)} className="self-start" />
+                </>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <TakeButton occurrenceId={i.id} label={label} soundEnabled={soundEnabled} when="scheduled" />
@@ -377,11 +381,12 @@ function YesterdaySection({ id, title, items, tz, soundEnabled }: { id: string; 
 /** "8:04 PM" for a taken dose, the reason for a skipped one. */
 const doneDetail = (i: DoseItem, tz: string) => (i.takenAt ? formatTime(i.takenAt, tz) : i.skipReason ? `· ${i.skipReason}` : undefined);
 
-/** Opens the dose sheet (side effects, note, time) for a dose already logged in one tap. */
-function AddDetailsLink({ href, label, className = "" }: { href: string; label: string; className?: string }) {
+/** Opens the dose sheet (side effects, note, time) for a dose already logged in one tap. "Edit" once it has details. */
+function AddDetailsLink({ href, label, edit, className = "" }: { href: string; label: string; edit: boolean; className?: string }) {
+  const text = edit ? "Edit details" : "Add details";
   return (
-    <Link href={href} scroll={false} className={buttonVariants({ variant: "outline", className: `relative z-10 ${className}` })} aria-label={`Add details: ${label}`}>
-      <Plus aria-hidden="true" /> Add details
+    <Link href={href} scroll={false} className={buttonVariants({ variant: "outline", className: `relative z-10 ${className}` })} aria-label={`${text}: ${label}`}>
+      {edit ? <Pencil aria-hidden="true" /> : <Plus aria-hidden="true" />} {text}
     </Link>
   );
 }
@@ -434,7 +439,7 @@ function DoseCard({ item, tz, now, soundEnabled, linkPrefix, isToday }: Omit<Slo
   return (
     // The name link stretches over the whole card (after:inset-0), so tapping anywhere opens
     // the dose; the action buttons sit above it (relative z-10).
-    <li className={`${card} relative flex flex-col gap-4 p-4 @2xl:flex-row @2xl:items-center`}>
+    <li className={`${card} relative flex flex-col gap-4 p-4 @2xl:flex-row @2xl:flex-wrap @2xl:items-center`}>
       <div className="flex flex-1 items-center gap-4">
         <PillTile />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -465,6 +470,12 @@ function DoseCard({ item, tz, now, soundEnabled, linkPrefix, isToday }: Omit<Slo
           </Link>
         </div>
       )}
+      {/* Above the footer on phones; its own full-width row under the card's one row on wide screens. */}
+      {logged && hasDetails(item) && (
+        <div className="@2xl:order-last @2xl:basis-full">
+          <DoseDetails item={item} panel />
+        </div>
+      )}
       {/* Logged: status + Add details get their own row, so a long name keeps the card's full width. */}
       {logged && (
         // One row always: a long status ("Skipped · Side effects") wraps inside its own column instead.
@@ -472,7 +483,7 @@ function DoseCard({ item, tz, now, soundEnabled, linkPrefix, isToday }: Omit<Slo
           <span className="min-w-0 [&>span]:whitespace-normal">
             <LiveStatus occurrenceId={item.id} status={item.status} detail={detail} />
           </span>
-          <AddDetailsLink href={doseHref(linkPrefix, item.id)} label={label} className="shrink-0" />
+          <AddDetailsLink href={doseHref(linkPrefix, item.id)} label={label} edit={hasDetails(item)} className="shrink-0" />
         </div>
       )}
     </li>
