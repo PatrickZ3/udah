@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import { Suspense } from "react";
 import { Cek } from "@/components/Cek";
 import { DeleteAccountForm } from "@/components/settings/delete-account-form";
@@ -6,6 +7,7 @@ import { ReminderSettingsForm } from "@/components/settings/reminder-settings-fo
 import { TimezoneSetting } from "@/components/settings/timezone-setting";
 import { SignOutButton } from "@/components/sign-out-button";
 import { SoundToggle } from "@/components/sound-toggle";
+import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/access";
 import { deviceLabel } from "@/lib/device-label";
 import { formatDay } from "@/lib/format";
@@ -17,7 +19,6 @@ export const metadata = { title: "Settings · Udah?" };
 const card = "rounded-card border border-border bg-surface";
 const sectionLabel = "text-sm font-bold tracking-wide text-ink-muted uppercase";
 
-// shortcut: no data export yet; JSON export arrives in V1.5 next to the doctor report (decision #17).
 export default function SettingsPage() {
   return (
     <>
@@ -70,6 +71,15 @@ async function SettingsContent() {
       <SoundToggle enabled={settings.soundEnabled} />
 
       <h2 className={sectionLabel}>My data</h2>
+      <div className={`${card} flex flex-col gap-4 p-5`}>
+        <p>A copy of everything you&apos;ve recorded: medications, schedules, doses, side effects and settings, as a JSON file.</p>
+        {/* A plain link: the browser downloads the file the route sends (decision #17). */}
+        <a href="/api/export" download className={buttonVariants({ variant: "outline", className: "self-start" })}>
+          <Download aria-hidden="true" />
+          Download my data
+        </a>
+        <p className="text-ink-muted">The file is saved to this device only. Udah? never sends it anywhere.</p>
+      </div>
       <DeleteAccountForm />
     </div>
   );

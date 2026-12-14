@@ -75,7 +75,7 @@ export async function loadDoseView(user: { id: string; timezone: string }, occur
     event: event ? { status: event.status, takenAt: event.takenAt, skipReason: event.skipReason } : null,
     snoozedUntil: !event && snooze && snooze.snoozedUntil > now ? snooze.snoozedUntil : null,
     canLog: canLogAt(scheduledFor, now),
-    canSnooze: !event && (status === "upcoming" || status === "unconfirmed"),
+    canSnooze: !event && status === "unconfirmed", // only once due: the ping replaces its follow-up
     soundEnabled: settings.soundEnabled,
     startedOn: beforeStart ? firstVersion(schedule.medication.schedules)[0].effectiveFrom : null,
     form: {

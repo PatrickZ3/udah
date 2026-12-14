@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db/client";
 import * as s from "@/lib/db/schema";
 import { getMedication } from "@/lib/queries";
-import { localDayStart, occurrenceId } from "@/lib/schedule/expand";
+import { expandSchedules, localDayStart, occurrenceId } from "@/lib/schedule/expand";
 import { buildDoseItems } from "@/lib/schedule/items";
 
 // Runs the real Server Actions against the Neon test branch; only the session and
@@ -46,7 +46,7 @@ vi.mock("next/navigation", () => ({
 const { takeNow, logDose, snoozeDose, clearDose } = await import("@/actions/doses");
 const { setSoundEnabled, saveReminderSettings, setTimezone, deleteAccount } = await import("@/actions/settings");
 const { savePushSubscription, removePushDevice, sendTestReminder } = await import("@/actions/push");
-const { createMedication, updateMedication, setSupplyCount } = await import("@/actions/medications");
+const { createMedication, updateMedication, setSupplyCount, setArchived } = await import("@/actions/medications");
 
 const as = (id: string) => (session.user = { id, timezone: "America/Toronto" });
 
@@ -92,22 +92,27 @@ beforeEach(async () => {
 });
 
 describe("dose actions", () => {
-  it("one-tap Taken upserts: tapping twice leaves one row", async () => {
+  it("one-tap Taken never overwrites a logged dose: a second tap (or a skip logged elsewhere) is kept", async () => {
     const { scheduleId } = await userWithSchedule("a");
     const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
     as("a");
-    expect(await takeNow(id)).toBe(true);
-    expect(await takeNow(id)).toBe(true);
+    expect(await takeNow(id)).toBe("ok");
+    expect(await takeNow(id)).toBe("already");
     const rows = await db.select().from(s.doseEvents);
     expect(rows).toHaveLength(1);
     expect(rows[0].status).toBe("taken");
+
+    await db.update(s.doseEvents).set({ status: "skipped", takenAt: null, skipReason: "Forgot" });
+    expect(await takeNow(id)).toBe("already");
+    const [kept] = await db.select().from(s.doseEvents);
+    expect(kept).toMatchObject({ status: "skipped", skipReason: "Forgot" });
   });
 
   it("one-tap Mark taken on a missed dose records the scheduled time, and rejects an unknown 'when'", async () => {
     const { scheduleId } = await userWithSchedule("a");
     const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
     as("a");
-    expect(await takeNow(id, "scheduled")).toBe(true);
+    expect(await takeNow(id, "scheduled")).toBe("ok");
     const [row] = await db.select().from(s.doseEvents);
     expect(row.takenAt?.getTime()).toBe(yesterday8am().getTime());
     await expect(takeNow(id, "later" as never)).rejects.toThrow();
@@ -190,12 +195,15 @@ describe("dose actions", () => {
     expect((await getDoseEvents("b", day.from, day.to))[0].sideEffects).toEqual([{ name: "Headache", severity: "mild" }]);
   });
 
-  it("snooze writes a snooze, never a dose event", async () => {
+  it("snooze writes a snooze, never a dose event; a logged dose can't be snoozed", async () => {
     const { scheduleId } = await userWithSchedule("a");
     as("a");
-    await snoozeDose(occurrenceId({ scheduleId, scheduledFor: yesterday8am() }), 30);
+    const id = occurrenceId({ scheduleId, scheduledFor: yesterday8am() });
+    expect(await snoozeDose(id, 30)).toBe(true);
     expect(await db.$count(s.doseSnoozes)).toBe(1);
     expect(await db.$count(s.doseEvents)).toBe(0);
+    await takeNow(id);
+    expect(await snoozeDose(id, 30)).toBe(false);
   });
 });
 
@@ -307,6 +315,16 @@ describe("medication actions", () => {
     expect(rows[0].effectiveFrom).toEqual(new Date("2026-01-01T05:00:00Z")); // start date's midnight
   });
 
+  it("…and versions it once its reminder went out, so the reminder isn't sent again", async () => {
+    const { medicationId, scheduleId } = await userWithSchedule("a");
+    await db.update(s.schedules).set({ createdAt: new Date() }).where(eq(s.schedules.id, scheduleId));
+    await db.insert(s.reminderLog).values({ userId: "a", scheduleId, scheduledFor: yesterday8am(), kind: "due" });
+    as("a");
+    await expect(updateMedication(medicationId, {}, medForm("20:00"))).rejects.toThrow("REDIRECT");
+    expect(await db.$count(s.schedules, eq(s.schedules.medicationId, medicationId))).toBe(2);
+    expect(await db.$count(s.reminderLog)).toBe(1);
+  });
+
   it("…but versions it once a dose was logged under it", async () => {
     const { medicationId, scheduleId } = await userWithSchedule("a");
     await db.update(s.schedules).set({ createdAt: new Date() }).where(eq(s.schedules.id, scheduleId));
@@ -315,6 +333,26 @@ describe("medication actions", () => {
     await expect(updateMedication(medicationId, {}, medForm("20:00"))).rejects.toThrow("REDIRECT");
     expect(await db.$count(s.schedules, eq(s.schedules.medicationId, medicationId))).toBe(2);
     expect(await db.$count(s.doseEvents)).toBe(1);
+  });
+
+  it("restoring a stopped medication keeps the stopped days stopped", async () => {
+    const { medicationId } = await userWithSchedule("a");
+    const stop = yesterday8am();
+    await db.update(s.medications).set({ archivedAt: new Date(stop.getTime() - 86_400_000) }).where(eq(s.medications.id, medicationId));
+    as("a");
+    await setArchived(medicationId, false);
+    const rows = await db.select().from(s.schedules).where(eq(s.schedules.medicationId, medicationId));
+    expect(rows).toHaveLength(2);
+    const items = buildDoseItems({
+      meds: [await getMedication("a", medicationId)],
+      events: [],
+      from: new Date(stop.getTime() - 3_600_000),
+      to: new Date(stop.getTime() + 3_600_000),
+      timeZone: "America/Toronto",
+      now: new Date(),
+      missedAfterMin: 120,
+    });
+    expect(items).toEqual([]); // yesterday 8 AM was during the stop: no missed dose
   });
 
   it("A cannot edit B's medication", async () => {
@@ -506,6 +544,52 @@ describe("settings", () => {
     // The old id still opens, so the record can still be edited or removed.
     await expect(clearDose(occurrenceId({ scheduleId, scheduledFor }))).resolves.toBeUndefined();
     expect(await db.$count(s.doseEvents)).toBe(0);
+  });
+
+  // Every dose instant in the next 48 h across all the medication's versions: one per day, never doubled.
+  const next48h = async (medicationId: string) => {
+    const rows = await db.select().from(s.schedules).where(eq(s.schedules.medicationId, medicationId));
+    const now = new Date();
+    return expandSchedules(rows, now, new Date(now.getTime() + 48 * 3_600_000));
+  };
+
+  it("changing zone west and back the same day never doubles a dose", async () => {
+    const { medicationId, scheduleId } = await userWithSchedule("a");
+    // 01:00 sits between Toronto's midnight and Vancouver's (03:00 Toronto), where the versions overlapped.
+    await db.update(s.schedules).set({ timeOfDay: "01:00" }).where(eq(s.schedules.id, scheduleId));
+    as("a");
+    expect(await setTimezone("America/Vancouver")).toBe(true);
+    session.user = { id: "a", timezone: "America/Vancouver" };
+    expect(await setTimezone("America/Toronto")).toBe(true);
+    expect(await next48h(medicationId)).toHaveLength(2);
+  });
+
+  it("changing zone east and back west the same day neither doubles nor loses a dose", async () => {
+    const { medicationId, scheduleId } = await userWithSchedule("a");
+    await db.batch([
+      db.update(s.user).set({ timezone: "America/Vancouver" }).where(eq(s.user.id, "a")),
+      db.update(s.schedules).set({ timezone: "America/Vancouver", timeOfDay: "23:30" }).where(eq(s.schedules.id, scheduleId)),
+    ]);
+    session.user = { id: "a", timezone: "America/Vancouver" };
+    expect(await setTimezone("America/Toronto")).toBe(true);
+    session.user = { id: "a", timezone: "America/Toronto" };
+    expect(await setTimezone("America/Vancouver")).toBe(true);
+    const doses = await next48h(medicationId);
+    expect(doses.map((d) => new TZDate(d.scheduledFor, "America/Vancouver").toTimeString().slice(0, 5))).toEqual(["23:30", "23:30"]);
+  });
+
+  it("editing a schedule on the day of a zone change applies from now, not from the switch midnight", async () => {
+    const { medicationId } = await userWithSchedule("a");
+    as("a");
+    expect(await setTimezone("America/Vancouver")).toBe(true);
+    session.user = { id: "a", timezone: "America/Vancouver" };
+    const fd = form({ name: "Test med", unit: "tablet", kind: "daily", times: ["23:59"], quantity: "1", startDate: "2026-01-01", endDate: "" });
+    await expect(updateMedication(medicationId, {}, fd)).rejects.toThrow("REDIRECT");
+    const doses = await next48h(medicationId);
+    // Only the edited version from now on: two 23:59 doses (Vancouver), no 08:00 from the old one.
+    expect(doses).toHaveLength(2);
+    const times = doses.map((d) => new TZDate(d.scheduledFor, "America/Vancouver").toTimeString().slice(0, 5));
+    expect(times).toEqual(["23:59", "23:59"]);
   });
 });
 

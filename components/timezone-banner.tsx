@@ -7,6 +7,20 @@ import { Button } from "@/components/ui/button";
 const KEEP_KEY = "udah:timezone-kept"; // the device zone the user chose not to switch to
 const noSubscribe = () => () => {};
 
+// Storage can throw (Safari with all cookies blocked): then nothing is remembered, nothing crashes.
+function keptZone(): string | null {
+  try {
+    return localStorage.getItem(KEEP_KEY);
+  } catch {
+    return null;
+  }
+}
+function keepZone(zone: string) {
+  try {
+    localStorage.setItem(KEEP_KEY, zone);
+  } catch {}
+}
+
 // Zones with the same offsets in winter and summer behave the same (e.g. the aliases
 // Asia/Calcutta and Asia/Kolkata), so they don't need a banner.
 const offsets = (tz: string) =>
@@ -16,7 +30,7 @@ const offsets = (tz: string) =>
 function zoneToOffer(timezone: string): string | null {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (!zone || zone === timezone || offsets(zone) === offsets(timezone)) return null;
-  return localStorage.getItem(KEEP_KEY) === zone ? null : zone;
+  return keptZone() === zone ? null : zone;
 }
 
 const pretty = (tz: string) => tz.replaceAll("_", " ");
@@ -44,7 +58,7 @@ export function TimezoneBanner({ timezone }: { timezone: string }) {
         <button
           type="button"
           onClick={() => {
-            localStorage.setItem(KEEP_KEY, offered);
+            keepZone(offered);
             setClosed(true);
           }}
           className="min-h-11 px-2 font-bold text-warning-ink-strong underline underline-offset-4"

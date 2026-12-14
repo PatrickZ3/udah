@@ -52,4 +52,14 @@ test("sign up → add medication → mark taken → see it in the recent log, In
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download PDF" }).click();
   expect((await download).suggestedFilename()).toMatch(/^udah-report-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.pdf$/);
+
+  // Settings → Download my data: the same dose, as JSON.
+  await page.goto("/settings");
+  const exported = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download my data" }).click();
+  const file = await exported;
+  expect(file.suggestedFilename()).toMatch(/^udah-data-\d{4}-\d{2}-\d{2}\.json$/);
+  const data = JSON.parse(await (await import("node:fs/promises")).readFile((await file.path())!, "utf8"));
+  expect(data.medications.map((m: { name: string }) => m.name)).toEqual([med]);
+  expect(data.doses.map((d: { status: string }) => d.status)).toEqual(["taken"]);
 });

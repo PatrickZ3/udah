@@ -39,8 +39,10 @@ export function useTakeDose(soundEnabled: boolean) {
   const take = useCallback(
     (occurrenceId: string, when: TakeWhen = "now") =>
       startTransition(async () => {
-        const ok = await takeNow(occurrenceId, when);
-        if (ok) celebrateTaken(occurrenceId);
+        const result = await takeNow(occurrenceId, when);
+        if (result === "ok") celebrateTaken(occurrenceId);
+        else if (result === "already") showToast("This dose was already logged.");
+        else if (result === "before-start") showToast("Open the dose to log one from before you started tracking.");
         else showToast("This dose can be logged from 1 hour before it's due.");
       }),
     [celebrateTaken, showToast],

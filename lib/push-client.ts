@@ -78,5 +78,7 @@ export async function stopThisBrowser(): Promise<string | undefined> {
 }
 
 export function recordNotNow() {
-  localStorage.setItem(DISMISS_KEY, JSON.stringify({ count: readDismissals().count + 1, day: localDay() }));
+  try {
+    localStorage.setItem(DISMISS_KEY, JSON.stringify({ count: readDismissals().count + 1, day: localDay() }));
+  } catch {} // storage blocked: the card just shows again next time
 }

@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/access";
 import { db } from "@/lib/db/client";
 import { doseEvents, doseSnoozes, schedules, sideEffects } from "@/lib/db/schema";
 import { loadOccurrence } from "@/lib/occurrence";
+import { forgetFollowUp } from "@/lib/reminders/quick-log";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { canLogAt } from "@/lib/schedule/status";
 import { NOTE_MAX, parseSideEffects, SKIP_REASONS, SNOOZE_MINUTES } from "@/lib/validation/dose";
@@ -43,20 +44,29 @@ export type TakeWhen = z.infer<typeof takeWhenSchema>;
 
 /**
  * One tap: taken. "now" for today's doses; "scheduled" for a missed dose from an earlier day,
- * recorded at its scheduled time. Returns false for a stale tap (more than 1 h early).
+ * recorded at its scheduled time. "early" for a stale tap (more than 1 h early); "already" when
+ * the dose was logged meanwhile (another tab, the notification): never overwritten, since its
+ * Undo would then delete that other record.
  */
-export async function takeNow(occurrenceId: string, when: TakeWhen = "now"): Promise<boolean> {
+export async function takeNow(occurrenceId: string, when: TakeWhen = "now"): Promise<"ok" | "early" | "already" | "before-start"> {
   const user = await requireUser();
   const at = takeWhenSchema.parse(when);
-  const { schedule, scheduledFor } = await loadOccurrence(user.id, occurrenceId);
+  const { schedule, scheduledFor, beforeStart } = await loadOccurrence(user.id, occurrenceId);
   const now = new Date();
-  if (!canLogAt(scheduledFor, now)) return false;
+  // Before the start only the full form can log it, since that's where the start can move (decision M).
+  if (beforeStart) return "before-start";
+  if (!canLogAt(scheduledFor, now)) return "early";
   // A missed dose can only be from the past, so its scheduled time is never in the future here.
   const takenAt = at === "scheduled" && scheduledFor < now ? scheduledFor : now;
-  await upsertEvent({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt });
-  await clearSnooze(schedule.id, scheduledFor);
+  const inserted = await db
+    .insert(doseEvents)
+    .values({ userId: user.id, scheduleId: schedule.id, scheduledFor, status: "taken", takenAt })
+    .onConflictDoNothing()
+    .returning({ id: doseEvents.scheduleId });
   done();
-  return true;
+  if (inserted.length === 0) return "already";
+  await clearSnooze(schedule.id, scheduledFor);
+  return "ok";
 }
 
 // Logging settles the dose, so any pending snooze ping is no longer wanted.
@@ -112,7 +122,7 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
   if (input.status === "skipped") {
     row = { userId: user.id, scheduleId: schedule.id, scheduledFor, status: "skipped", skipReason: input.skipReason, note: note.data || null };
   } else {
-    let takenAt = input.when === "scheduled" ? scheduledFor : now;
+    let takenAt = input.when === "scheduled" && scheduledFor < now ? scheduledFor : now;
     if (input.when === "other") {
       const t = parseLocalDateTime(input.takenAtLocal ?? "", user.timezone);
       if (!t) return { error: "Enter the time you took it" };
@@ -148,16 +158,23 @@ export async function logDose(occurrenceId: string, _prev: DoseFormState, formDa
 }
 
 /** Snooze never writes dose_events; the dose stays unconfirmed (decision #4 / A). */
-export async function snoozeDose(occurrenceId: string, minutes: number): Promise<void> {
+export async function snoozeDose(occurrenceId: string, minutes: number): Promise<boolean> {
   const user = await requireUser();
   if (!SNOOZE_MINUTES.includes(minutes as (typeof SNOOZE_MINUTES)[number])) throw new Error("Invalid snooze");
   const { schedule, scheduledFor } = await loadOccurrence(user.id, occurrenceId);
+  // Only a due, unlogged dose (as the sheet offers): an early or logged one has no ping to move.
+  const logged = await db.$count(doseEvents, and(eq(doseEvents.userId, user.id), eq(doseEvents.scheduleId, schedule.id), eq(doseEvents.scheduledFor, scheduledFor)));
+  if (scheduledFor.getTime() > Date.now() || logged > 0) return false;
   const snoozedUntil = new Date(Date.now() + minutes * 60_000);
-  await db
-    .insert(doseSnoozes)
-    .values({ userId: user.id, scheduleId: schedule.id, scheduledFor, snoozedUntil })
-    .onConflictDoUpdate({ target: [doseSnoozes.scheduleId, doseSnoozes.scheduledFor], set: { snoozedUntil } });
+  await db.batch([
+    db
+      .insert(doseSnoozes)
+      .values({ userId: user.id, scheduleId: schedule.id, scheduledFor, snoozedUntil })
+      .onConflictDoUpdate({ target: [doseSnoozes.scheduleId, doseSnoozes.scheduledFor], set: { snoozedUntil } }),
+    forgetFollowUp(user.id, schedule.id, scheduledFor),
+  ]);
   done();
+  return true;
 }
 
 /** Undo (toast) or "Remove this record": the dose goes back to unconfirmed / missed. */

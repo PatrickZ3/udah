@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { assertOwner, NotFoundError } from "@/lib/access";
 import { db } from "@/lib/db/client";
 import * as s from "@/lib/db/schema";
+import { buildExport } from "@/lib/export";
+import { listMedicationsForHistory } from "@/lib/queries";
 
 // Runs against the Neon test branch (tests/setup.ts). Apply migrations there
 // first with `npm run db:migrate:test`.
@@ -62,6 +64,32 @@ describe("user A and user B", () => {
 
     expect(await countFor("a")).toEqual(tables.map(() => 0));
     expect(await countFor("b")).toEqual(tables.map(() => 1));
+  });
+
+  it("A's data export holds A's records only, archived medications included", async () => {
+    const a = await createUserWithData("a");
+    await createUserWithData("b");
+    await db.update(s.medications).set({ archivedAt: at }).where(eq(s.medications.id, a.medicationId));
+
+    const data = await buildExport({ id: "a", name: "a", email: "a@udah.test", timezone: "America/Toronto" });
+    expect(data.medications.map((m) => m.id)).toEqual([a.medicationId]);
+    expect(data.medications[0].schedules.map((r) => r.id)).toEqual([a.scheduleId]);
+    expect(data.doses).toHaveLength(1);
+    expect(data.doses[0]).toMatchObject({ scheduleId: a.scheduleId, sideEffects: [{ name: "Nausea", severity: "mild" }] });
+    expect(JSON.stringify(data)).not.toContain('"b"');
+  });
+});
+
+describe("looking back", () => {
+  it("a stopped medication stays in History / Insights / the report, ending when it was archived", async () => {
+    const a = await createUserWithData("a");
+    await createUserWithData("b");
+    const stop = new Date("2026-11-10T12:00:00Z");
+    await db.update(s.medications).set({ archivedAt: stop }).where(eq(s.medications.id, a.medicationId));
+
+    const meds = await listMedicationsForHistory("a");
+    expect(meds.map((m) => m.id)).toEqual([a.medicationId]);
+    expect(meds[0].schedules[0].effectiveTo).toEqual(stop);
   });
 });
 

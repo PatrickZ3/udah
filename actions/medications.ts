@@ -1,13 +1,13 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { db } from "@/lib/db/client";
-import { doseEvents, medications, schedules } from "@/lib/db/schema";
+import { doseEvents, medications, reminderLog, schedules } from "@/lib/db/schema";
 import { currentSchedules, getMedication, getUnitsLeft, type Schedule } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { addToSupply } from "@/lib/supply";
@@ -89,12 +89,19 @@ export async function createMedication(_prev: FormState, formData: FormData): Pr
   redirect(`/medications?med=${id}`); // opens its modal
 }
 
-/** Created today (user's zone) and no dose logged under it: nothing recorded depends on it yet. */
+/**
+ * Created today (user's zone), no dose logged and no reminder sent under it: nothing depends on
+ * it yet. A sent reminder counts too, since replacing the rows would forget it and send it again.
+ */
 async function isFreshVersion(current: Schedule[], timeZone: string, now: Date): Promise<boolean> {
   const today = localDateKey(now, timeZone);
   if (current.length === 0 || current.some((r) => localDateKey(r.createdAt, timeZone) !== today)) return false;
-  const logged = await db.$count(doseEvents, inArray(doseEvents.scheduleId, current.map((r) => r.id)));
-  return logged === 0;
+  const ids = current.map((r) => r.id);
+  const [logged, reminded] = await Promise.all([
+    db.$count(doseEvents, inArray(doseEvents.scheduleId, ids)),
+    db.$count(reminderLog, inArray(reminderLog.scheduleId, ids)),
+  ]);
+  return logged + reminded === 0;
 }
 
 export async function updateMedication(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -113,6 +120,13 @@ export async function updateMedication(id: string, _prev: FormState, formData: F
   const current = currentSchedules(med);
   const currentIds = current.map((r) => r.id);
   const closeCurrent = and(eq(schedules.userId, user.id), inArray(schedules.id, currentIds));
+  // After a zone change the old version runs on until the switch midnight (decision R); a new
+  // version starting before that must end it, or both would produce doses until then.
+  const endOlderAt = (at: Date) =>
+    db
+      .update(schedules)
+      .set({ effectiveTo: at })
+      .where(and(eq(schedules.userId, user.id), eq(schedules.medicationId, med.id), gt(schedules.effectiveTo, at)));
 
   if (sameSchedule(current, schedule)) {
     await updateMed;
@@ -120,15 +134,22 @@ export async function updateMedication(id: string, _prev: FormState, formData: F
     // Decision P: a version made today with nothing logged is still a draft (e.g. a typo fixed
     // a minute later), so it's replaced rather than leaving its earlier doses behind as missed.
     // The only version counts from the start date's midnight, like a new medication.
+    // A draft made by a zone change starts at the switch midnight; the edit applies from now.
     const onlyVersion = med.schedules.length === current.length;
-    const from = onlyVersion ? dateKeyStart(schedule.startDate, user.timezone) : current[0].effectiveFrom;
-    await db.batch([updateMed, db.delete(schedules).where(closeCurrent), db.insert(schedules).values(scheduleRows(user.id, user.timezone, med.id, schedule, from))]);
+    const from = onlyVersion ? dateKeyStart(schedule.startDate, user.timezone) : new Date(Math.min(current[0].effectiveFrom.getTime(), now.getTime()));
+    await db.batch([
+      updateMed,
+      db.delete(schedules).where(closeCurrent),
+      endOlderAt(from),
+      db.insert(schedules).values(scheduleRows(user.id, user.timezone, med.id, schedule, from)),
+    ]);
   } else {
     // Versioned edit (decision #2): close the current rows and insert new ones, so
     // past occurrences and their logged doses never move.
     await db.batch([
       updateMed,
       db.update(schedules).set({ effectiveTo: now }).where(closeCurrent),
+      endOlderAt(now),
       db.insert(schedules).values(scheduleRows(user.id, user.timezone, med.id, schedule, now)),
     ]);
   }
@@ -139,11 +160,28 @@ export async function updateMedication(id: string, _prev: FormState, formData: F
 
 export async function setArchived(id: string, archived: boolean): Promise<void> {
   const user = await requireUser();
-  await getMedication(user.id, id);
-  await db
+  const med = await getMedication(user.id, id);
+  const setMed = db
     .update(medications)
     .set({ archivedAt: archived ? new Date() : null })
     .where(and(eq(medications.id, id), eq(medications.userId, user.id)));
+  const current = currentSchedules(med);
+  if (archived || !med.archivedAt || current.length === 0) {
+    await setMed;
+  } else {
+    // Restoring: the stopped days must stay stopped (History, Insights and the report end a
+    // stopped medication at archived_at), so the schedule is versioned like an edit: the current
+    // rows end at the old stop time and copies run from now.
+    const now = new Date();
+    await db.batch([
+      setMed,
+      db
+        .update(schedules)
+        .set({ effectiveTo: med.archivedAt })
+        .where(and(eq(schedules.userId, user.id), inArray(schedules.id, current.map((r) => r.id)))),
+      db.insert(schedules).values(current.map((r) => ({ ...r, id: undefined, createdAt: undefined, timezone: user.timezone, effectiveFrom: now, effectiveTo: null }))),
+    ]);
+  }
   revalidatePath("/", "layout");
   if (archived) redirect("/medications");
 }

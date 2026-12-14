@@ -21,7 +21,7 @@ import {
   type Range,
   type Tally,
 } from "@/lib/adherence";
-import { getDoseEvents, getSettings, listMedications } from "@/lib/queries";
+import { getDoseEvents, getSettings, listMedicationsForHistory } from "@/lib/queries";
 import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
 import { addDays, buildDoseItems } from "@/lib/schedule/items";
 import { cn, one } from "@/lib/utils";
@@ -64,7 +64,7 @@ async function Insights({ searchParams }: { searchParams: Search }) {
   const range = pickRange(one((await searchParams).range));
   const [settings, meds] = await Promise.all([
     getSettings(user.id),
-    listMedications(user.id),
+    listMedicationsForHistory(user.id),
   ]);
 
   if (meds.length === 0) {
@@ -84,7 +84,6 @@ async function Insights({ searchParams }: { searchParams: Search }) {
     );
   }
 
-  // shortcut: active medications only, like History; an archived medication's doses drop out. Upgrade by clipping schedules at archived_at.
   // shortcut: "all" starts at the earliest schedule version; a dose logged before it (decision M, start not moved) is left out. Upgrade by also taking the earliest dose_events row.
   const starts = meds.flatMap((m) =>
     m.schedules.map((s) => s.effectiveFrom.getTime()),

@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { doseEvents, doseSnoozes, medications, pushSubscriptions, reminderLog, schedules, user } from "@/lib/db/schema";
 import { pushEnv, reminderEnv } from "@/lib/env";
@@ -89,7 +89,7 @@ async function dispatchForUser(userId: string, timeZone: string, now: Date, secr
       and(
         eq(doseSnoozes.userId, userId),
         inArray(doseSnoozes.scheduleId, ruleIds), // archived medications don't ping
-        lte(doseSnoozes.snoozedUntil, now),
+        // Pending ones too: while a snooze runs, it holds back the dose's regular follow-up.
         gt(doseSnoozes.snoozedUntil, new Date(now.getTime() - graceMs)),
       ),
     );
