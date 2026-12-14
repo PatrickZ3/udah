@@ -17,29 +17,34 @@
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/today.png" width="240" alt="Today: the week strip, Cek's check-in, doses left, a refill alert and yesterday's unlogged doses"><br><b>Today</b></td>
+    <td align="center"><img src="docs/screenshots/today.png" width="240" alt="Today: yesterday's missed doses to mark, and a dose taken today showing its side effect and note, with Edit details"><br><b>Today</b></td>
     <td align="center"><img src="docs/screenshots/log-dose.png" width="240" alt="Log a dose: taken or skipped, the time it was taken, and optional side effects"><br><b>Log a dose</b></td>
-    <td align="center"><img src="docs/screenshots/insights.png" width="240" alt="Insights: 83% recorded doses taken over 30 days, with daily bars and a per-medication breakdown"><br><b>Insights</b></td>
+    <td align="center"><img src="docs/screenshots/medication-detail.png" width="240" alt="Medication detail: supply left, a refill warning, 14 days of dose dots with a has-details marker, and the recent log with side effects and notes"><br><b>Medication detail</b></td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/screenshots/history.png" width="240" alt="History: a month calendar with each day marked all recorded or missed, and an icon on days with side effects or notes"><br><b>History</b></td>
+    <td align="center"><img src="docs/screenshots/insights.png" width="240" alt="Insights: recorded doses taken over 30 days, with daily bars and a per-medication breakdown"><br><b>Insights</b></td>
     <td align="center"><img src="docs/screenshots/doctor-report.png" width="240" alt="Doctor report preview for the last 30 days, with each medication and the reasons given for skipped doses"><br><b>Doctor report</b></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/screenshots/drug-details.png" width="240" alt="Drug details for APO-ATORVASTATIN from Health Canada's Drug Product Database, with source and retrieval date"><br><b>Drug details</b></td>
     <td align="center"><img src="docs/screenshots/pharmacies.png" width="240" alt="Pharmacies near you: a map with numbered pins and cards showing distance, opening hours, Directions and Call"><br><b>Pharmacies near you</b></td>
+    <td></td>
   </tr>
 </table>
 
-<p align="center"><img src="docs/screenshots/today-desktop.png" width="820" alt="Today on desktop: a sidebar, today's doses in the middle, and the next dose and refill alert on the right"><br><b>Today on desktop</b></p>
+<p align="center"><img src="docs/screenshots/today-desktop.png" width="820" alt="Today on desktop: a sidebar, missed doses and today's doses in the middle, and today's progress, next dose and refill alert on the right"><br><b>Today on desktop</b></p>
 
-All screens show the synthetic demo patient. The pharmacies are made-up names on a real OpenStreetMap map. To refresh the images: `npx tsx scripts/seed.ts`, start the app on port 3123, then `README_SHOTS=1 npx playwright test readme-screens`.
+All screens show the synthetic demo patient. The pharmacies are made-up names on a real OpenStreetMap map. To refresh the images: `npx tsx scripts/seed.ts`, start the app on port 3123, then `README_SHOTS=1 npx playwright test readme-screens` (it logs one of today's doses with a side effect and a note, so run it after a morning dose is due).
 
 ## Features
 
 | | |
 | --- | --- |
-| **Medications + schedules** | Daily, specific weekdays or every N hours, with start/end dates. Schedule edits are versioned, so past history never changes. |
-| **Today** | Doses grouped by time of day, a week strip and a month calendar for past days. Doses from yesterday that weren't logged get asked about. |
-| **One-tap logging** | Taken (now, at the scheduled time or another time), skipped with a reason, or snoozed. Undo, with an optional chime. |
-| **Side effects** | Several symptoms per dose, each with a severity and a note. |
+| **Medications + schedules** | Daily, specific weekdays or every N hours, with start/end dates. Schedule edits are versioned: they apply to all of today, and past history never changes. |
+| **Today** | Doses grouped by time of day, a week strip and a month calendar (History) for past days. Doses from yesterday that weren't logged get asked about. |
+| **One-tap logging** | "I took it" in one tap, or taken at the scheduled or another time, skipped with a reason, or snoozed. Undo, with an optional chime. |
+| **Side effects + notes** | Several symptoms per dose, each with a severity, plus a note for your doctor. A dose with details shows them on its card, in the medication's log and as a marker in the 14-day grid and the History calendar. |
 | **Supply + refills** | Pills left and days left are calculated from your counts. Refill alert; "I got more" or "Count what I have". |
 | **Reminders** | Web push every 5 minutes through Upstash QStash, plus one follow-up. Quiet hours. Taken / Snooze buttons on the notification. Lock-screen text never names a drug. |
 | **Insights** | "Recorded doses taken" over 14 / 30 / 90 days or all time, by medication and time of day, with skip reasons and side-effect counts. |
@@ -107,7 +112,7 @@ npm run dev              # local dev server
 npm run build            # production build
 npm run lint             # ESLint
 npm run test             # unit + DB tests (Vitest; DB tests use the Neon test branch)
-npm run test:e2e         # Playwright: flow, demo, accessibility (axe), drug details, scanning, pharmacies
+npm run test:e2e         # Playwright: flow, demo, accessibility (axe), slide animations, drug details, scanning, pharmacies
 npm run db:generate      # create a migration from lib/db/schema.ts
 npm run brand:build      # regenerate icons in public/brand/ from components/Cek.tsx
 ```
