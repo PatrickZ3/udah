@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db/client";
 import * as s from "@/lib/db/schema";
@@ -303,6 +303,18 @@ describe("medication actions", () => {
     const rows = await db.select().from(s.schedules).where(eq(s.schedules.medicationId, medicationId));
     expect(rows).toHaveLength(2);
     expect(rows.filter((r) => r.effectiveTo === null).map((r) => r.timeOfDay)).toEqual(["09:00:00"]);
+  });
+
+  it("a dose time added in an edit counts from today's midnight; kept times from now", async () => {
+    const { medicationId } = await userWithSchedule("a");
+    as("a");
+    const twoTimes = form({ name: "Test med", unit: "tablet", kind: "daily", times: ["00:00", "08:00"], quantity: "1", startDate: "2026-01-01", endDate: "" });
+    await expect(updateMedication(medicationId, {}, twoTimes)).rejects.toThrow("REDIRECT");
+    const open = await db.select().from(s.schedules).where(and(eq(s.schedules.medicationId, medicationId), isNull(s.schedules.effectiveTo)));
+    const from = Object.fromEntries(open.map((r) => [r.timeOfDay, r.effectiveFrom.getTime()]));
+    const today = new TZDate(Date.now(), "America/Toronto");
+    expect(from["00:00:00"]).toBe(new TZDate(today.getFullYear(), today.getMonth(), today.getDate(), "America/Toronto").getTime());
+    expect(from["08:00:00"]).toBeGreaterThan(Date.now() - 60_000);
   });
 
   it("editing a version made today with nothing logged replaces it (decision P)", async () => {

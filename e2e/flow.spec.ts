@@ -25,6 +25,8 @@ test("sign up → add medication → mark taken → see it in the recent log, In
   await page.goto("/medications?add=1");
   const add = page.getByRole("dialog");
   await add.getByLabel("Medication name").fill(med);
+  await add.getByLabel("Medication name").press("Enter"); // Enter in the search must not save the form
+  await expect(page).toHaveURL(/\/medications\?add=1/);
   await add.getByLabel("Dose time 1").fill("00:00");
   await add.getByLabel("Directions from your label (optional)").fill("every 6 hours, with food");
   await add.getByRole("button", { name: "Add medication" }).click();

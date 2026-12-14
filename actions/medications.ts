@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/access";
 import { db } from "@/lib/db/client";
 import { doseEvents, medications, reminderLog, schedules } from "@/lib/db/schema";
 import { currentSchedules, getMedication, getUnitsLeft, type Schedule } from "@/lib/queries";
-import { dateKeyStart, localDateKey } from "@/lib/schedule/expand";
+import { dateKeyStart, localDateKey, localDayStart } from "@/lib/schedule/expand";
 import { addToSupply } from "@/lib/supply";
 import {
   medicationFormValues,
@@ -145,12 +145,21 @@ export async function updateMedication(id: string, _prev: FormState, formData: F
     ]);
   } else {
     // Versioned edit (decision #2): close the current rows and insert new ones, so
-    // past occurrences and their logged doses never move.
+    // past occurrences and their logged doses never move. A dose time that wasn't there before
+    // counts from today's midnight, so a time added for earlier today still shows on Today
+    // (nothing was logged at that time, so nothing moves).
+    const oldTimes = new Set(current.map((r) => r.timeOfDay.slice(0, 5)));
+    const todayStart = localDayStart(now, user.timezone, 0);
+    const rows = scheduleRows(user.id, user.timezone, med.id, schedule, now).map((r) =>
+      r.kind === "interval" || oldTimes.has(r.timeOfDay)
+        ? r
+        : { ...r, effectiveFrom: new Date(Math.max(todayStart.getTime(), dateKeyStart(r.startDate, user.timezone).getTime())) },
+    );
     await db.batch([
       updateMed,
       db.update(schedules).set({ effectiveTo: now }).where(closeCurrent),
       endOlderAt(now),
-      db.insert(schedules).values(scheduleRows(user.id, user.timezone, med.id, schedule, now)),
+      db.insert(schedules).values(rows),
     ]);
   }
 

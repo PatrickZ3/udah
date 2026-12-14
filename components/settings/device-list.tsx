@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { Send } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { removePushDevice, sendTestReminder } from "@/actions/push";
 import { currentSubscription } from "@/lib/push-client";
@@ -8,13 +9,32 @@ import { currentSubscription } from "@/lib/push-client";
 export type DeviceRow = { id: string; label: string; added: string; endpoint: string };
 
 const row = "flex min-h-14 items-center justify-between gap-4 border-b border-border py-3 last:border-b-0";
-const link = "flex min-h-11 items-center font-bold text-primary underline underline-offset-4";
+
+/** iOS-style switch: a 44 px tap target around a 52×32 track. The state is also in words in the row. */
+function Switch({ on, label, onChange, disabled }: { on: boolean; label: string; onChange: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onChange}
+      disabled={disabled}
+      className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-3 focus-visible:outline-ring disabled:opacity-60"
+    >
+      <span className={`relative h-8 w-13 rounded-full transition-colors ${on ? "bg-primary" : "bg-border-strong"}`}>
+        <span className={`absolute top-1 size-6 rounded-full bg-white shadow-sm transition-[left] motion-reduce:transition-none ${on ? "left-6" : "left-1"}`} />
+      </span>
+    </button>
+  );
+}
 
 /** Devices with reminders on. "This browser" is matched by endpoint, which only the browser knows. */
 export function DeviceList({ devices }: { devices: DeviceRow[] }) {
   const [thisEndpoint, setThisEndpoint] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [testResult, setTestResult] = useState("");
+  const router = useRouter();
 
   useEffect(() => {
     currentSubscription().then((sub) => setThisEndpoint(sub?.endpoint ?? null), () => {});
@@ -55,30 +75,31 @@ export function DeviceList({ devices }: { devices: DeviceRow[] }) {
         <li key={d.id} className={row}>
           <span className="flex flex-col">
             <span>{d.label}</span>
-            <span className="text-sm text-ink-muted">{d.endpoint === thisEndpoint ? "This browser" : `Added ${d.added}`}</span>
+            <span className="text-sm text-ink-muted">{d.endpoint === thisEndpoint ? "This browser" : `Added ${d.added}`} · On</span>
           </span>
-          <span className="flex items-center gap-4">
-            <span className="font-bold text-primary">On</span>
-            <button type="button" onClick={() => remove(d)} disabled={pending} aria-label={`Remove ${d.label}`} className={link}>
-              Remove
-            </button>
-          </span>
+          {/* Off removes the device; another device can only be turned back on from that device. */}
+          <Switch on label={`Reminders on ${d.label}`} onChange={() => remove(d)} disabled={pending} />
         </li>
       ))}
       {!thisOneOn && (
         <li className={row}>
           <span className="flex flex-col">
             <span>This browser</span>
-            <span className="text-sm text-ink-muted">Reminders are off here</span>
+            <span className="text-sm text-ink-muted">Off</span>
           </span>
-          <Link href="/reminders" className={link}>
-            Turn on
-          </Link>
+          {/* Turning on needs the permission prompt and the iPhone steps, which live on /reminders. */}
+          <Switch on={false} label="Reminders on this browser" onChange={() => router.push("/reminders")} />
         </li>
       )}
       {devices.length > 0 && (
-        <li className="flex flex-col items-start gap-1 py-3">
-          <button type="button" onClick={sendTest} disabled={pending} className={link}>
+        <li className="flex flex-col gap-2 pt-4">
+          <button
+            type="button"
+            onClick={sendTest}
+            disabled={pending}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-control bg-primary-tint px-4 font-bold text-primary hover:bg-primary-soft focus-visible:outline-3 focus-visible:outline-ring disabled:opacity-60"
+          >
+            <Send className="size-5" aria-hidden="true" />
             Send a test reminder
           </button>
           <p aria-live="polite" className="text-sm text-ink-muted">

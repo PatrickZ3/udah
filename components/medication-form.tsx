@@ -98,6 +98,13 @@ export function MedicationForm({
               setSearching(true);
               setFilled(null);
             }}
+            // Enter here means "search", not "save the form": close the keyboard so the results show.
+            onKeyDown={(e) => {
+              if (lookup && e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
             required
             maxLength={100}
             autoComplete="off"
