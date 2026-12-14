@@ -96,7 +96,7 @@ function SupplySummary({ meds, supplies }: { meds: MedicationWithSchedules[]; su
   const untracked = meds.filter((m) => supplies.get(m.id)?.units === null).length;
   const count = `${meds.length} ${meds.length === 1 ? "medication" : "medications"}`;
   let mood: CekMood = "taken";
-  let text = `Semua beres! ${count}, all stocked up.`;
+  let text = `All good! ${count}, all stocked up.`;
   if (low.length > 0) {
     mood = "udah";
     text = `Cek, cek! ${low.map((m) => m.name).join(" and ")} ${low.length === 1 ? "is" : "are"} running low. Refill soon?`;

@@ -28,8 +28,9 @@ const item =
   "md:size-12 md:min-h-12 md:flex-none md:gap-0 md:px-0 " +
   "lg:h-12 lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-lg lg:text-ink " +
   "focus-visible:outline-3 focus-visible:outline-ring";
-// Phone: a stronger pill (tint + thin green ring) so the current page reads at a glance on the floating bar.
-const active = "font-bold !text-primary bg-primary-tint ring-1 ring-inset ring-primary/30 md:bg-primary-soft md:ring-0";
+// Phone: bold green word + a small tint pill behind the icon only (iconPill); rail and sidebar tint the whole item.
+const active = "font-bold !text-primary md:bg-primary-soft";
+const iconPill = "flex h-8 w-14 items-center justify-center rounded-full md:contents";
 // Phone shows the short word; tablet hides the full label visually (screen readers keep it); desktop shows it.
 const fullLabel = "hidden md:inline md:sr-only lg:not-sr-only";
 
@@ -73,7 +74,9 @@ export function AppNavView({ pathname, userName }: { pathname: string | null; us
                 if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) markNavSlide(activeIndex, index);
               }}
             >
-              <Icon className="size-6" aria-hidden="true" />
+              <span className={cn(iconPill, isActive && "bg-primary-tint")}>
+                <Icon className="size-6" aria-hidden="true" />
+              </span>
               <span className="md:hidden">{short}</span>
               <span className={fullLabel}>{label}</span>
             </Link>
