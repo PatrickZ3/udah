@@ -192,3 +192,8 @@ Design decisions that refine or change the original proposal. Settled 2026-12-03
   - **Enter in the name search** closes the keyboard instead of saving the form. **Edit medication** has the same Health Canada search as Add.
   - **Logged card footer is always one row:** a long status ("Skipped · Side effects") wraps inside its own column; Add details never drops below.
   - **Settings → Reminders:** each device has an iOS-style switch (`role="switch"`, state also in words). Off removes that device (another device can only be turned back on from itself); "This browser · Off" switched on goes to Turn on reminders. Send a test reminder is a tinted button with a paper-airplane icon. No more underlined links there.
+- **AF. Show what a logged dose's details hold (2026-12-13, mockups: claude.ai artifact "Udah? — dose details cue", option A):**
+  - **Today cards** (and "Logged from yesterday") show the side effects as chips ("Headache · mild") and the start of the note on a grey panel above the footer; the button becomes "Edit details" with a pencil. Considered: one summary line ("2 side effects · Note"), or only the button turning green ("3 details").
+  - **Medication detail:** Recent log rows show the same chips and the note; a 14-day grid dot with details gets a dark corner dot, "has details" in its label and a "Has details" legend entry.
+  - **History:** a day with details gets a small speech-bubble icon beside its status icon (label: "has details"; legend entry); the day card lists each dose's details on one line.
+  - **Bug fix found by the e2e:** `side_effects_dose_fk` is now `ON UPDATE CASCADE` (migration `0014`). Without it, decision AE's edit (moving today's `dose_events` to the new schedule row) failed whenever today's dose had side effects.

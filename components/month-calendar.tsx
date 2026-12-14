@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageSquareText } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { DAY_STATES, DayStatusIcon } from "@/components/day-status";
@@ -12,6 +12,7 @@ export type CalendarDay = {
   day: number;
   state: DayState | null; // null = no doses (days up to today are still selectable, to add a medication from then)
   count: string; // "3/4"
+  details: boolean; // a dose that day has side effects or a note
   label: string; // "Tuesday, November 17, 3 of 4 recorded, 1 missed"
 };
 
@@ -43,6 +44,7 @@ export function MonthCalendar(props: {
   cek: React.ReactNode;
 }) {
   const { title, days, leadingBlanks, todayKey, cards, prevHref, nextHref, cek } = props;
+  const anyDetails = days.some((d) => d.details);
   const [selected, setSelected] = useState(props.initial);
   const tabStop = selected ?? days.find((d) => d.key <= todayKey)?.key;
 
@@ -114,6 +116,12 @@ export function MonthCalendar(props: {
               {DAY_STATES[state].label}
             </li>
           ))}
+          {anyDetails && (
+            <li className="flex items-center gap-1.5 text-ink">
+              <DetailsIcon />
+              Has details
+            </li>
+          )}
         </ul>
       </section>
 
@@ -152,7 +160,10 @@ function DayCell(props: {
       <span className="text-lg leading-none font-bold">{d.day}</span>
       {d.state && (
         <>
-          <DayStatusIcon state={d.state} inverse={selected} />
+          <span className="flex items-center gap-0.5">
+            <DayStatusIcon state={d.state} inverse={selected} />
+            {d.details && <DetailsIcon />}
+          </span>
           <span className={`hidden text-sm font-bold lg:block ${selected ? "" : DAY_STATES[d.state].className}`}>{d.count}</span>
         </>
       )}
@@ -176,3 +187,6 @@ function MonthLink({ href, label, children }: { href: string | null; label: stri
     </Link>
   );
 }
+
+/** A filled speech bubble: that day has side effects or a note (the cell's label says so in words). */
+const DetailsIcon = () => <MessageSquareText className="size-3 shrink-0 fill-current" aria-hidden="true" />;
