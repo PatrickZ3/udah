@@ -50,3 +50,6 @@ next-env.d.ts
 
 # tesseract OCR files, copied from node_modules (scripts/copy-tesseract.mjs)
 /public/tesseract/
+
+# Private notes for resumes and applications (kept local, not on GitHub)
+/docs/info.md

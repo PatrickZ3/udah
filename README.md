@@ -125,6 +125,7 @@ The app runs on Vercel, using the Neon `main` branch for production and an Upsta
 
 ## Project docs
 
+- [`docs/case-study.md`](docs/case-study.md): the case study: the problem, key decisions, testing and limits
 - [`docs/decisions.md`](docs/decisions.md): design and data-model decisions
 - [`docs/deployment.md`](docs/deployment.md): environments, env vars, production migrations
 - [`docs/v1-plan.md`](docs/v1-plan.md): the step-by-step V1 plan
